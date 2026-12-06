@@ -7,7 +7,7 @@ import {
 import { createProject, filterProjects, starterProjects, type Project } from "./model";
 
 const STORAGE_KEY = "velora.projects.v1";
-const API_BASE = import.meta.env.VITE_API_URL ?? "http://localhost:8787";
+const API_BASE = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? "http://localhost:8787" : "");
 type AuthUser = { id: string; email: string; displayName: string; createdAt: string };
 
 function loadProjects(): Project[] {
@@ -17,6 +17,13 @@ function loadProjects(): Project[] {
   } catch {
     return starterProjects;
   }
+}
+
+async function requestCloudProjects(): Promise<Project[]> {
+  const response = await fetch(`${API_BASE}/api/v1/projects`, { credentials: "include" });
+  if (!response.ok) throw new Error("Could not load cloud projects.");
+  const payload = await response.json() as { projects: Project[] };
+  return payload.projects;
 }
 
 function App() {
@@ -38,10 +45,22 @@ function App() {
   const [authBusy, setAuthBusy] = useState(false);
 
   useEffect(() => {
-    fetch(`${API_BASE}/api/v1/auth/me`, { credentials: "include" })
-      .then(async (response) => response.ok ? response.json() as Promise<{ user: AuthUser }> : null)
-      .then((result) => { if (result?.user) setAuthUser(result.user); })
-      .catch(() => undefined);
+    let active = true;
+    async function restoreSession() {
+      try {
+        const response = await fetch(`${API_BASE}/api/v1/auth/me`, { credentials: "include" });
+        if (!response.ok) return;
+        const result = await response.json() as { user: AuthUser };
+        if (!active) return;
+        setAuthUser(result.user);
+        const cloudProjects = await requestCloudProjects();
+        if (active) setProjects(cloudProjects);
+      } catch {
+        // The dashboard remains usable locally if the account service is unavailable.
+      }
+    }
+    void restoreSession();
+    return () => { active = false; };
   }, []);
 
   async function submitAuth(event: FormEvent<HTMLFormElement>) {
@@ -60,6 +79,11 @@ function App() {
       const payload = await response.json() as { user?: AuthUser; message?: string };
       if (!response.ok || !payload.user) throw new Error(payload.message ?? "Could not authenticate. Check the API connection.");
       setAuthUser(payload.user);
+      try {
+        setProjects(await requestCloudProjects());
+      } catch {
+        setAuthError("Signed in, but cloud projects could not be loaded.");
+      }
       setAuthModalOpen(false);
       setAuthPassword("");
       setNotice(authMode === "register" ? "Your Velora account is ready." : "Welcome back.");
@@ -75,6 +99,7 @@ function App() {
     try {
       await fetch(`${API_BASE}/api/v1/auth/logout`, { method: "POST", credentials: "include" });
       setAuthUser(null);
+      setProjects(loadProjects());
       setNotice("You have signed out.");
     } catch {
       setNotice("Could not reach the account service.");
@@ -82,20 +107,60 @@ function App() {
   }
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
-  }, [projects]);
+    if (!authUser) localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
+  }, [projects, authUser]);
 
   const visibleProjects = useMemo(() => filterProjects(projects, query), [projects, query]);
 
-  function submitProject(event: FormEvent<HTMLFormElement>) {
+  async function submitProject(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!name.trim()) return;
-    setProjects((current) => [createProject(name, description), ...current]);
+
+    if (authUser) {
+      try {
+        const response = await fetch(`${API_BASE}/api/v1/projects`, {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, description }),
+        });
+        const payload = await response.json() as { project?: Project; message?: string };
+        if (!response.ok || !payload.project) throw new Error(payload.message ?? "Could not save this project.");
+        setProjects((current) => [payload.project!, ...current]);
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : "Could not save this project.");
+        return;
+      }
+    } else {
+      setProjects((current) => [createProject(name, description), ...current]);
+    }
+
     setName("");
     setDescription("");
     setModalOpen(false);
-    setNotice("Your project space has been created.");
+    setNotice(authUser ? "Project saved to your Velora account." : "Project saved on this device. Sign in to sync it.");
     window.setTimeout(() => setNotice(""), 3200);
+  }
+
+  async function updateProjectStatus(project: Project) {
+    const status = project.status === "Completed" ? "Planning" : "Completed";
+    if (authUser) {
+      try {
+        const response = await fetch(`${API_BASE}/api/v1/projects/${project.id}`, {
+          method: "PATCH",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status }),
+        });
+        const payload = await response.json() as { project?: Project };
+        if (!response.ok || !payload.project) throw new Error("Could not update this project.");
+        setProjects((current) => current.map((item) => item.id === project.id ? payload.project! : item));
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : "Could not update this project.");
+      }
+      return;
+    }
+    setProjects((current) => current.map((item) => item.id === project.id ? { ...item, status } : item));
   }
 
   const navItems = [
@@ -196,7 +261,7 @@ function App() {
               <div className="project-grid">
                 {visibleProjects.map((project) => (
                   <article className="project-card" key={project.id}>
-                    <div className={`project-cover cover-${project.color}`}><div className="cover-shape shape-one" /><div className="cover-shape shape-two" /><span className="cover-symbol">{project.name.slice(0, 1).toUpperCase()}</span><button className="card-menu" aria-label={`Options for ${project.name}`} onClick={() => { setProjects((current) => current.map((item) => item.id === project.id ? { ...item, status: item.status === "Completed" ? "Planning" : "Completed" } : item)); }}> <Check size={15} /></button></div>
+                    <div className={`project-cover cover-${project.color}`}><div className="cover-shape shape-one" /><div className="cover-shape shape-two" /><span className="cover-symbol">{project.name.slice(0, 1).toUpperCase()}</span><button className="card-menu" aria-label={`Options for ${project.name}`} onClick={() => { void updateProjectStatus(project); }}> <Check size={15} /></button></div>
                     <div className="project-card-body"><div className="project-meta"><span className={`status-dot status-${project.status.toLowerCase().replace(" ", "-")}`} />{project.status}<span className="meta-time">{project.updatedAt}</span></div><h3>{project.name}</h3><p>{project.description}</p><div className="project-card-footer"><span><Grid2X2 size={13} /> Personal project</span><button aria-label={`Open ${project.name}`} onClick={() => setNotice(`${project.name} is ready for your next update.`)}><ArrowUpRight size={16} /></button></div></div>
                   </article>
                 ))}
