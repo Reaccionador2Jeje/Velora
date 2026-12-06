@@ -7,6 +7,8 @@ import {
 import { createProject, filterProjects, starterProjects, type Project } from "./model";
 
 const STORAGE_KEY = "velora.projects.v1";
+const API_BASE = import.meta.env.VITE_API_URL ?? "http://localhost:8787";
+type AuthUser = { id: string; email: string; displayName: string; createdAt: string };
 
 function loadProjects(): Project[] {
   try {
@@ -26,6 +28,58 @@ function App() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [notice, setNotice] = useState("");
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authMode, setAuthMode] = useState<"login" | "register">("login");
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [authDisplayName, setAuthDisplayName] = useState("");
+  const [authError, setAuthError] = useState("");
+  const [authBusy, setAuthBusy] = useState(false);
+
+  useEffect(() => {
+    fetch(`${API_BASE}/api/v1/auth/me`, { credentials: "include" })
+      .then(async (response) => response.ok ? response.json() as Promise<{ user: AuthUser }> : null)
+      .then((result) => { if (result?.user) setAuthUser(result.user); })
+      .catch(() => undefined);
+  }, []);
+
+  async function submitAuth(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setAuthBusy(true);
+    setAuthError("");
+    try {
+      const response = await fetch(`${API_BASE}/api/v1/auth/${authMode === "register" ? "register" : "login"}`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(authMode === "register"
+          ? { email: authEmail, password: authPassword, displayName: authDisplayName }
+          : { email: authEmail, password: authPassword }),
+      });
+      const payload = await response.json() as { user?: AuthUser; message?: string };
+      if (!response.ok || !payload.user) throw new Error(payload.message ?? "Could not authenticate. Check the API connection.");
+      setAuthUser(payload.user);
+      setAuthModalOpen(false);
+      setAuthPassword("");
+      setNotice(authMode === "register" ? "Your Velora account is ready." : "Welcome back.");
+      window.setTimeout(() => setNotice(""), 3200);
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : "Authentication failed.");
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function logout() {
+    try {
+      await fetch(`${API_BASE}/api/v1/auth/logout`, { method: "POST", credentials: "include" });
+      setAuthUser(null);
+      setNotice("You have signed out.");
+    } catch {
+      setNotice("Could not reach the account service.");
+    }
+  }
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
@@ -83,9 +137,11 @@ function App() {
           <button className="nav-item muted" onClick={() => setNotice("Settings are coming in a future release.")}><Settings2 size={17} /> <span>Settings</span></button>
           <button className="nav-item muted" onClick={() => setNotice("Help center is coming in a future release.")}><LifeBuoy size={17} /> <span>Help & support</span></button>
           <div className="profile-row">
-            <div className="profile-avatar">Y</div>
-            <div className="profile-copy"><strong>Your profile</strong><small>Personal account</small></div>
-            <button className="icon-button small" aria-label="Profile options" onClick={() => setNotice("Profile settings will be available soon.")}><ChevronDown size={16} /></button>
+            <div className="profile-avatar">{authUser ? authUser.displayName.slice(0, 1).toUpperCase() : "?"}</div>
+            <div className="profile-copy"><strong>{authUser?.displayName ?? "Guest account"}</strong><small>{authUser?.email ?? "Sign in or create account"}</small></div>
+            {authUser
+              ? <button className="icon-button small" aria-label="Sign out" onClick={logout}><X size={15} /></button>
+              : <button className="icon-button small" aria-label="Sign in or create account" onClick={() => { setAuthMode("login"); setAuthModalOpen(true); }}><ArrowUpRight size={16} /></button>}
           </div>
         </div>
       </aside>
@@ -97,7 +153,7 @@ function App() {
           <div className="topbar-actions">
             <label className="global-search"><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search projects..." /><kbd><Command size={10} /> K</kbd></label>
             <button className="icon-button notification-button" aria-label="Notifications" onClick={() => setNotice("You're all caught up.")}><Bell size={18} /><i /></button>
-            <div className="top-avatar">Y</div>
+            <button className="top-avatar account-top-button" aria-label="Account" onClick={() => { setAuthMode("login"); setAuthModalOpen(true); }}>{authUser ? authUser.displayName.slice(0, 1).toUpperCase() : "?"}</button>
           </div>
         </header>
 
@@ -153,6 +209,20 @@ function App() {
       </main>
 
       {notice && <div className="toast" role="status"><Check size={16} />{notice}<button aria-label="Dismiss notification" onClick={() => setNotice("")}><X size={15} /></button></div>}
+
+
+      {authModalOpen && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setAuthModalOpen(false); }}>
+        <form className="project-modal auth-modal" onSubmit={submitAuth}>
+          <div className="modal-heading"><div><div className="eyebrow">YOUR VELORA IDENTITY</div><h2>{authMode === "register" ? "Create your account." : "Welcome back."}</h2></div><button type="button" className="icon-button" aria-label="Close dialog" onClick={() => setAuthModalOpen(false)}><X size={18} /></button></div>
+          <p className="modal-intro">One independent account for your projects and creative spaces.</p>
+          {authMode === "register" && <label className="field-label">Display name<input autoComplete="name" required minLength={2} maxLength={48} value={authDisplayName} onChange={(event) => setAuthDisplayName(event.target.value)} placeholder="How should we call you?" /></label>}
+          <label className="field-label">Email<input autoComplete="email" type="email" required maxLength={254} value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} placeholder="you@example.com" /></label>
+          <label className="field-label">Password<input autoComplete={authMode === "register" ? "new-password" : "current-password"} type="password" required minLength={authMode === "register" ? 12 : 1} maxLength={128} value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} placeholder={authMode === "register" ? "At least 12 characters" : "Your password"} /></label>
+          {authError && <p className="auth-error" role="alert">{authError}</p>}
+          <div className="auth-switch">{authMode === "register" ? "Already have an account?" : "New to Velora?"} <button type="button" onClick={() => { setAuthMode(authMode === "register" ? "login" : "register"); setAuthError(""); }}>{authMode === "register" ? "Sign in" : "Create an account"}</button></div>
+          <div className="modal-actions"><button type="submit" className="primary-button" disabled={authBusy}>{authBusy ? "Please wait..." : authMode === "register" ? "Create account" : "Sign in"}</button></div>
+        </form>
+      </div>}
 
       {modalOpen && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setModalOpen(false); }}>
         <form className="project-modal" onSubmit={submitProject}>
