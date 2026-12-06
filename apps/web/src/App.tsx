@@ -1,0 +1,170 @@
+import { useEffect, useMemo, useState } from "react";
+import {
+  ArrowDownRight, ArrowUpRight, Bell, Check, ChevronDown, CircleHelp,
+  Command, Compass, FolderKanban, Grid2X2, LayoutDashboard, LifeBuoy,
+  Menu, Plus, Search, Settings2, Sparkles, Users, X, Zap,
+} from "lucide-react";
+import { createProject, filterProjects, starterProjects, type Project } from "./model";
+
+const STORAGE_KEY = "velora.projects.v1";
+
+function loadProjects(): Project[] {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    return stored ? JSON.parse(stored) as Project[] : starterProjects;
+  } catch {
+    return starterProjects;
+  }
+}
+
+function App() {
+  const [projects, setProjects] = useState<Project[]>(loadProjects);
+  const [query, setQuery] = useState("");
+  const [modalOpen, setModalOpen] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [activeNav, setActiveNav] = useState("Overview");
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
+  }, [projects]);
+
+  const visibleProjects = useMemo(() => filterProjects(projects, query), [projects, query]);
+
+  function submitProject(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!name.trim()) return;
+    setProjects((current) => [createProject(name, description), ...current]);
+    setName("");
+    setDescription("");
+    setModalOpen(false);
+    setNotice("Your project space has been created.");
+    window.setTimeout(() => setNotice(""), 3200);
+  }
+
+  const navItems = [
+    { label: "Overview", icon: LayoutDashboard },
+    { label: "My projects", icon: FolderKanban },
+    { label: "Discover", icon: Compass },
+    { label: "Community", icon: Users },
+  ];
+
+  return (
+    <div className="app-shell">
+      {mobileNavOpen && <button className="mobile-scrim" aria-label="Close navigation" onClick={() => setMobileNavOpen(false)} />}
+      <aside className={`sidebar ${mobileNavOpen ? "sidebar-open" : ""}`}>
+        <a className="brand" href="#" onClick={() => setActiveNav("Overview")}>
+          <span className="brand-mark"><span /></span>
+          <span>velora<span className="brand-period">.</span></span>
+        </a>
+        <button className="workspace-switcher">
+          <span className="workspace-avatar">V</span>
+          <span className="workspace-copy"><strong>Personal space</strong><small>Free workspace</small></span>
+          <ChevronDown size={15} />
+        </button>
+        <div className="nav-label">WORKSPACE</div>
+        <nav className="main-nav" aria-label="Main navigation">
+          {navItems.map(({ label, icon: Icon }) => (
+            <button key={label} className={`nav-item ${activeNav === label ? "active" : ""}`} onClick={() => { setActiveNav(label); setMobileNavOpen(false); }}>
+              <Icon size={17} strokeWidth={1.8} /> <span>{label}</span>
+              {label === "My projects" && <span className="nav-count">{projects.length}</span>}
+            </button>
+          ))}
+        </nav>
+        <div className="sidebar-bottom">
+          <div className="upgrade-card">
+            <div className="upgrade-icon"><Sparkles size={16} /></div>
+            <strong>Make room for big ideas.</strong>
+            <p>Your next great thing starts with a small step.</p>
+            <button onClick={() => setModalOpen(true)}>Create a project <ArrowUpRight size={14} /></button>
+          </div>
+          <button className="nav-item muted" onClick={() => setNotice("Settings are coming in a future release.")}><Settings2 size={17} /> <span>Settings</span></button>
+          <button className="nav-item muted" onClick={() => setNotice("Help center is coming in a future release.")}><LifeBuoy size={17} /> <span>Help & support</span></button>
+          <div className="profile-row">
+            <div className="profile-avatar">Y</div>
+            <div className="profile-copy"><strong>Your profile</strong><small>Personal account</small></div>
+            <button className="icon-button small" aria-label="Profile options" onClick={() => setNotice("Profile settings will be available soon.")}><ChevronDown size={16} /></button>
+          </div>
+        </div>
+      </aside>
+
+      <main className="main-area">
+        <header className="topbar">
+          <button className="icon-button mobile-menu" aria-label="Open navigation" onClick={() => setMobileNavOpen(true)}><Menu size={19} /></button>
+          <div className="breadcrumbs"><span>Workspace</span><span className="crumb-slash">/</span><strong>{activeNav}</strong></div>
+          <div className="topbar-actions">
+            <label className="global-search"><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search projects..." /><kbd><Command size={10} /> K</kbd></label>
+            <button className="icon-button notification-button" aria-label="Notifications" onClick={() => setNotice("You're all caught up.")}><Bell size={18} /><i /></button>
+            <div className="top-avatar">Y</div>
+          </div>
+        </header>
+
+        <div className="content">
+          <section className="welcome-row">
+            <div>
+              <div className="eyebrow"><span className="live-dot" /> YOUR CREATIVE SPACE</div>
+              <h1>Make something <span>meaningful.</span></h1>
+              <p>A little progress every day adds up to something great.</p>
+            </div>
+            <button className="primary-button" onClick={() => setModalOpen(true)}><Plus size={17} /> New project</button>
+          </section>
+
+          <section className="hero-panel">
+            <div className="hero-orb orb-one" /><div className="hero-orb orb-two" /><div className="hero-grid" />
+            <div className="hero-content">
+              <div className="hero-kicker"><Zap size={13} /> A SPACE FOR WHAT'S NEXT</div>
+              <h2>Ideas grow better<br />when they have <em>room.</em></h2>
+              <p>Bring your projects, people and plans together. Start with one idea and see where it takes you.</p>
+              <button className="hero-button" onClick={() => setModalOpen(true)}>Create your first project <ArrowUpRight size={15} /></button>
+            </div>
+            <div className="hero-art" aria-hidden="true">
+              <div className="art-ring ring-a" /><div className="art-ring ring-b" /><div className="art-ring ring-c" />
+              <div className="art-core"><span>v.</span></div>
+              <div className="art-chip chip-a"><Sparkles size={14} /> Ideas</div>
+              <div className="art-chip chip-b"><Users size={14} /> People</div>
+              <div className="art-chip chip-c"><Zap size={14} /> Progress</div>
+            </div>
+          </section>
+
+          <section className="stats-grid" aria-label="Workspace summary">
+            <div className="stat-card"><div className="stat-top"><span>YOUR PROJECTS</span><span className="stat-icon purple"><FolderKanban size={16} /></span></div><div className="stat-value">{projects.length}</div><div className="stat-foot"><span className="trend"><ArrowUpRight size={13} /> Your ideas, organized</span></div></div>
+            <div className="stat-card"><div className="stat-top"><span>IN PROGRESS</span><span className="stat-icon blue"><Zap size={16} /></span></div><div className="stat-value">{projects.filter((project) => project.status === "In progress").length}</div><div className="stat-foot">Keep the momentum going</div></div>
+            <div className="stat-card"><div className="stat-top"><span>COMPLETED</span><span className="stat-icon green"><Check size={16} /></span></div><div className="stat-value">{projects.filter((project) => project.status === "Completed").length}</div><div className="stat-foot">Every finish is a beginning</div></div>
+          </section>
+
+          <section className="projects-section">
+            <div className="section-heading"><div><div className="eyebrow">YOUR WORK</div><h2>Recent projects <span>{projects.length}</span></h2></div><button className="text-button" onClick={() => setActiveNav("My projects")}>View all <ArrowUpRight size={14} /></button></div>
+            {visibleProjects.length > 0 ? (
+              <div className="project-grid">
+                {visibleProjects.map((project) => (
+                  <article className="project-card" key={project.id}>
+                    <div className={`project-cover cover-${project.color}`}><div className="cover-shape shape-one" /><div className="cover-shape shape-two" /><span className="cover-symbol">{project.name.slice(0, 1).toUpperCase()}</span><button className="card-menu" aria-label={`Options for ${project.name}`} onClick={() => { setProjects((current) => current.map((item) => item.id === project.id ? { ...item, status: item.status === "Completed" ? "Planning" : "Completed" } : item)); }}> <Check size={15} /></button></div>
+                    <div className="project-card-body"><div className="project-meta"><span className={`status-dot status-${project.status.toLowerCase().replace(" ", "-")}`} />{project.status}<span className="meta-time">{project.updatedAt}</span></div><h3>{project.name}</h3><p>{project.description}</p><div className="project-card-footer"><span><Grid2X2 size={13} /> Personal project</span><button aria-label={`Open ${project.name}`} onClick={() => setNotice(`${project.name} is ready for your next update.`)}><ArrowUpRight size={16} /></button></div></div>
+                  </article>
+                ))}
+              </div>
+            ) : <div className="empty-state"><div className="empty-icon"><Search size={22} /></div><h3>No projects found</h3><p>Try another search, or create a new project.</p><button className="secondary-button" onClick={() => { setQuery(""); setModalOpen(true); }}>Create a project</button></div>}
+          </section>
+
+          <footer className="footer"><span>© 2026 Velora by AtDev</span><span><a href="https://github.com/Reaccionador2Jeje/Velora" target="_blank" rel="noreferrer">Open source</a><span className="footer-sep">·</span><span>Made for people who make things.</span></span></footer>
+        </div>
+      </main>
+
+      {notice && <div className="toast" role="status"><Check size={16} />{notice}<button aria-label="Dismiss notification" onClick={() => setNotice("")}><X size={15} /></button></div>}
+
+      {modalOpen && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setModalOpen(false); }}>
+        <form className="project-modal" onSubmit={submitProject}>
+          <div className="modal-heading"><div><div className="eyebrow">NEW WORKSPACE PROJECT</div><h2>Start with an idea.</h2></div><button type="button" className="icon-button" aria-label="Close dialog" onClick={() => setModalOpen(false)}><X size={18} /></button></div>
+          <p className="modal-intro">Give your project a name. You can shape the details as you go.</p>
+          <label className="field-label">Project name<input autoFocus required maxLength={60} value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. My next big idea" /></label>
+          <label className="field-label">Short description <span>OPTIONAL</span><textarea maxLength={180} rows={3} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="What would you like to make?" /></label>
+          <div className="modal-actions"><button type="button" className="secondary-button" onClick={() => setModalOpen(false)}>Cancel</button><button type="submit" className="primary-button"><Plus size={16} /> Create project</button></div>
+        </form>
+      </div>}
+    </div>
+  );
+}
+
+export default App;
