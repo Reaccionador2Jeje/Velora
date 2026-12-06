@@ -44,7 +44,7 @@ Install dependencies from the repository root:
 npm install
 ```
 
-Copy `.env.example` to `.env` in `apps/api` and set `DATABASE_URL` to the connection string from the dedicated Velora Neon project. Never expose this value in frontend variables or commit it.
+Copy `apps/api/.env.example` to `apps/api/.env` and set `DATABASE_URL` to the connection string from the dedicated Velora Neon project. Never expose this value in frontend variables or commit it.
 
 Start the web application:
 
