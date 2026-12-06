@@ -61,6 +61,20 @@ npm run dev:api
 
 The web app runs at `http://localhost:5173`. The API listens on `http://localhost:8787` by default.
 
+## Cloudflare Pages
+
+The React frontend is connected to the Cloudflare Pages project **velora**.
+
+- Production URL: https://velora-54z.pages.dev
+- Git repository: `Reaccionador2Jeje/Velora`
+- Production branch: `main`
+- Root directory: repository root
+- Build command: `npm run build --workspace @velora/web`
+- Output directory: `apps/web/dist`
+- Node.js build version: `20`
+
+The SPA fallback is defined in `apps/web/public/_redirects`. Pages hosts the web frontend; the Fastify API remains a separate Node.js service and must be deployed separately. Set `VITE_API_URL` to that API's HTTPS origin at Pages build time, and configure the API's `WEB_ORIGIN` to include the Pages production URL. Do not put `DATABASE_URL` in Pages build variables or frontend code.
+
 ## Project API
 
 - `GET /api/v1/projects` — list the signed-in user's projects.
