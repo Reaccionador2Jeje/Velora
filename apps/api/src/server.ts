@@ -5,6 +5,7 @@ import cookie from "@fastify/cookie";
 import rateLimit from "@fastify/rate-limit";
 import postgres from "postgres";
 import { registerAuthRoutes } from "./auth.js";
+import { registerProjectRoutes } from "./projects.js";
 
 const app = Fastify({ logger: true, bodyLimit: 16_384 });
 const port = Number(process.env.PORT ?? 8787);
@@ -35,20 +36,21 @@ const db = postgres(databaseUrl, {
 app.get("/health", async () => ({
   status: "ok",
   service: "velora-api",
-  version: "0.2.0",
+  version: "0.3.0",
   database: await db`SELECT 1 AS connected`.then(() => "connected"),
   timestamp: new Date().toISOString(),
 }));
 
 app.get("/api/v1/platform", async () => ({
   name: "Velora",
-  version: "0.2.0",
+  version: "0.3.0",
   tagline: "Create. Collaborate. Grow.",
   capabilities: ["workspaces", "projects", "developer-tools", "community", "independent-accounts"],
   status: "early-access",
 }));
 
 await registerAuthRoutes(app, db, secureCookies);
+await registerProjectRoutes(app, db);
 
 app.setNotFoundHandler(async (_request, reply) => {
   return reply.code(404).send({
