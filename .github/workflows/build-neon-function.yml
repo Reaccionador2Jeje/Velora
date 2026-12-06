@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   bundle:
@@ -34,6 +34,7 @@ jobs:
           npx esbuild apps/api/src/neon-function.ts --bundle --platform=node --target=node24 --format=esm --banner:js="import{createRequire as ___cr}from'module';import{fileURLToPath as ___f}from'url';import{dirname as ___d}from'path';const require=___cr(import.meta.url);const __filename=___f(import.meta.url);const __dirname=___d(import.meta.url);" --outfile=deployment/index.mjs
           cd deployment
           zip -q -j "$RUNNER_TEMP/velora-api.zip" index.mjs
+          base64 -w0 "$RUNNER_TEMP/velora-api.zip" > "$RUNNER_TEMP/velora-api.zip.b64"
       - name: Upload deployable bundle
         uses: actions/upload-artifact@v4
         with:
@@ -41,3 +42,15 @@ jobs:
           path: ${{ runner.temp }}/velora-api.zip
           if-no-files-found: error
           retention-days: 7
+      - name: Publish encoded bundle branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan neon-api-build
+          git rm -rf . >/dev/null 2>&1 || true
+          cp "$RUNNER_TEMP/velora-api.zip.b64" ./velora-api.zip.b64
+          git add velora-api.zip.b64
+          git commit -m "Build Velora Neon Function bundle"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" neon-api-build
