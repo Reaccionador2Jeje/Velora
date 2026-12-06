@@ -37,6 +37,14 @@ function cookieOptions(secure: boolean) {
   };
 }
 
+export async function getAuthenticatedUser(db: Sql, token: string | undefined) {
+  if (!token) return null;
+  const rows = await db.unsafe(
+    "SELECT u.id, u.email, u.display_name FROM user_sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = $1 AND s.expires_at > now() LIMIT 1",
+    [hashToken(token)],
+  ) as { id: string; email: string; display_name: string }[];
+  return rows[0] ?? null;
+}
 export async function registerAuthRoutes(
   app: FastifyInstance,
   db: Sql,
