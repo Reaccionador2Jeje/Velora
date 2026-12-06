@@ -1,0 +1,164 @@
+import { createHash, randomBytes } from "node:crypto";
+import argon2 from "argon2";
+import type { FastifyInstance } from "fastify";
+import type { Sql } from "postgres";
+
+const COOKIE_NAME = "velora_session";
+const SESSION_DAYS = 30;
+
+type UserRow = {
+  id: string;
+  email: string;
+  display_name: string;
+  password_hash: string;
+  created_at: Date;
+};
+
+function hashToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+function publicUser(user: UserRow) {
+  return {
+    id: user.id,
+    email: user.email,
+    displayName: user.display_name,
+    createdAt: user.created_at,
+  };
+}
+
+function cookieOptions(secure: boolean) {
+  return {
+    path: "/",
+    httpOnly: true,
+    secure,
+    sameSite: "lax" as const,
+    maxAge: SESSION_DAYS * 24 * 60 * 60,
+  };
+}
+
+export async function registerAuthRoutes(
+  app: FastifyInstance,
+  db: Sql,
+  secureCookies: boolean,
+) {
+  app.post<{ Body: { email: string; password: string; displayName: string } }>(
+    "/api/v1/auth/register",
+    {
+      config: { rateLimit: { max: 5, timeWindow: "1 minute" } },
+      schema: {
+        body: {
+          type: "object",
+          additionalProperties: false,
+          required: ["email", "password", "displayName"],
+          properties: {
+            email: { type: "string", minLength: 3, maxLength: 254, format: "email" },
+            password: { type: "string", minLength: 12, maxLength: 128 },
+            displayName: { type: "string", minLength: 2, maxLength: 48 },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const email = request.body.email.trim().toLowerCase();
+      const displayName = request.body.displayName.trim();
+      if (displayName.length < 2 || displayName.length > 48) {
+        return reply.code(400).send({ error: "invalid_display_name", message: "Choose a name between 2 and 48 characters." });
+      }
+
+      const passwordHash = await argon2.hash(request.body.password, {
+        type: argon2.argon2id,
+        memoryCost: 19456,
+        timeCost: 2,
+        parallelism: 1,
+      });
+
+      let users: UserRow[];
+      try {
+        users = await db<UserRow>`
+          INSERT INTO users (email, display_name, password_hash)
+          VALUES (${email}, ${displayName}, ${passwordHash})
+          RETURNING id, email, display_name, password_hash, created_at
+        `;
+      } catch (error) {
+        if (typeof error === "object" && error !== null && "code" in error && error.code === "23505") {
+          return reply.code(409).send({ error: "email_in_use", message: "An account with this email already exists." });
+        }
+        throw error;
+      }
+
+      const token = randomBytes(32).toString("base64url");
+      const expiresAt = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000);
+      await db`
+        INSERT INTO user_sessions (user_id, token_hash, expires_at)
+        VALUES (${users[0].id}, ${hashToken(token)}, ${expiresAt})
+      `;
+      reply.setCookie(COOKIE_NAME, token, cookieOptions(secureCookies));
+      return reply.code(201).send({ user: publicUser(users[0]) });
+    },
+  );
+
+  app.post<{ Body: { email: string; password: string } }>(
+    "/api/v1/auth/login",
+    {
+      config: { rateLimit: { max: 5, timeWindow: "1 minute" } },
+      schema: {
+        body: {
+          type: "object",
+          additionalProperties: false,
+          required: ["email", "password"],
+          properties: {
+            email: { type: "string", minLength: 3, maxLength: 254, format: "email" },
+            password: { type: "string", minLength: 1, maxLength: 128 },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const email = request.body.email.trim().toLowerCase();
+      const users = await db<UserRow>`
+        SELECT id, email, display_name, password_hash, created_at
+        FROM users WHERE email_normalized = ${email} LIMIT 1
+      `;
+      const user = users[0];
+      if (!user || !(await argon2.verify(user.password_hash, request.body.password))) {
+        return reply.code(401).send({ error: "invalid_credentials", message: "Email or password is incorrect." });
+      }
+
+      const token = randomBytes(32).toString("base64url");
+      const expiresAt = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000);
+      await db`
+        INSERT INTO user_sessions (user_id, token_hash, expires_at)
+        VALUES (${user.id}, ${hashToken(token)}, ${expiresAt})
+      `;
+      await db`DELETE FROM user_sessions WHERE expires_at < now()`;
+      reply.setCookie(COOKIE_NAME, token, cookieOptions(secureCookies));
+      return { user: publicUser(user) };
+    },
+  );
+
+  app.get("/api/v1/auth/me", async (request, reply) => {
+    const token = request.cookies[COOKIE_NAME];
+    if (!token) return reply.code(401).send({ error: "not_authenticated" });
+
+    const rows = await db<UserRow>`
+      SELECT u.id, u.email, u.display_name, u.password_hash, u.created_at
+      FROM user_sessions s
+      JOIN users u ON u.id = s.user_id
+      WHERE s.token_hash = ${hashToken(token)} AND s.expires_at > now()
+      LIMIT 1
+    `;
+    if (!rows[0]) {
+      reply.clearCookie(COOKIE_NAME, cookieOptions(secureCookies));
+      return reply.code(401).send({ error: "not_authenticated" });
+    }
+    return { user: publicUser(rows[0]) };
+  });
+
+  app.post("/api/v1/auth/logout", async (request, reply) => {
+    const token = request.cookies[COOKIE_NAME];
+    if (token) await db`DELETE FROM user_sessions WHERE token_hash = ${hashToken(token)}`;
+    reply.clearCookie(COOKIE_NAME, cookieOptions(secureCookies));
+    return reply.code(200).send({ success: true });
+  });
+}
