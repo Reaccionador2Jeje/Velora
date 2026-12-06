@@ -1,0 +1,15 @@
+{
+  "name": "velora",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A universal platform for developers, creators, teams and communities.",
+  "workspaces": ["apps/*", "packages/*"],
+  "engines": { "node": ">=20", "npm": ">=10" },
+  "scripts": {
+    "dev": "npm run dev --workspace @velora/web",
+    "dev:api": "npm run dev --workspace @velora/api",
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm run test --workspace @velora/web",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  }
+}
