@@ -1,0 +1,44 @@
+name: Build Neon Function bundle
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/api/**"
+      - ".github/workflows/build-neon-function.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Install esbuild
+        run: npm install --no-save --package-lock=false esbuild
+      - name: Build API bundle
+        run: |
+          mkdir -p deployment
+          npx esbuild apps/api/src/neon-function.ts --bundle --platform=node --target=node24 --format=esm --banner:js="import{createRequire as ___cr}from'module';import{fileURLToPath as ___f}from'url';import{dirname as ___d}from'path';const require=___cr(import.meta.url);const __filename=___f(import.meta.url);const __dirname=___d(__filename);" --outfile=deployment/index.mjs
+          cd deployment
+          zip -q -j "$RUNNER_TEMP/velora-api.zip" index.mjs
+      - name: Publish bundle branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan neon-api-build
+          git rm -rf . >/dev/null 2>&1 || true
+          cp "$RUNNER_TEMP/velora-api.zip" ./velora-api.zip
+          git add velora-api.zip
+          git commit -m "Build Velora Neon Function bundle"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" neon-api-build
