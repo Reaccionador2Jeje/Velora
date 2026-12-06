@@ -6,14 +6,16 @@ Velora is an independent digital workspace for people who build things: develope
 
 ## Current release
 
-**0.3.0 — Cloud projects**
+**0.3.0 — Cloud projects and hosted API**
 
 - Responsive workspace dashboard and project management UI.
 - Independent Velora registration and sign-in API.
-- User records and revocable sessions stored in a dedicated Neon PostgreSQL project.
-- Argon2id password hashing; random session tokens are stored only as SHA-256 hashes.
-- HttpOnly, SameSite=Lax session cookies and rate-limited authentication endpoints.
-- Account-owned cloud projects stored in Neon, with owner-scoped list, create, status update and delete endpoints.
+- User records, sessions and account-owned projects stored in a dedicated Neon PostgreSQL project.
+- Passwords hashed with Node.js scrypt; random session tokens are stored only as SHA-256 hashes.
+- HttpOnly session cookies, Secure in production, and rate-limited authentication endpoints.
+- Owner-scoped cloud project list, create, status update and delete endpoints.
+- Cloudflare Pages hosting with a same-origin Pages Functions API proxy.
+- Neon Functions hosts the Fastify API beside the database; Neon injects `DATABASE_URL` at runtime.
 - Automated type-checking, tests and production builds through GitHub Actions.
 
 Accounts and personal cloud projects are implemented. Signing in loads the account's projects from Neon; guests can still use a temporary browser-local workspace. Email verification, password recovery, shared team spaces and real-time collaboration are not enabled yet.
@@ -24,11 +26,13 @@ Accounts and personal cloud projects are implemented. Signing in loads the accou
 apps/
   api/       Fastify HTTP API and authentication
   web/       React + TypeScript application
-packages/    Shared packages
+functions/
+  api/        Same-origin proxy from Pages to Neon Functions
+packages/     Shared packages
 database/
   migrations/ PostgreSQL schema
 .github/
-  workflows/ci.yml
+  workflows/ CI and Neon Function bundle
 ```
 
 ## Requirements
@@ -59,12 +63,13 @@ Start the API in a second terminal:
 npm run dev:api
 ```
 
-The web app runs at `http://localhost:5173`. The API listens on `http://localhost:8787` by default.
+The web app runs at `http://localhost:5173`. The API listens on `http://localhost:8787` by default. During local development, the web app uses that local API automatically.
 
-## Cloudflare Pages
+## Production hosting
 
-The React frontend is connected to the Cloudflare Pages project **velora**.
+### Cloudflare Pages
 
+- Project: `velora`
 - Production URL: https://velora-54z.pages.dev
 - Git repository: `Reaccionador2Jeje/Velora`
 - Production branch: `main`
@@ -73,7 +78,15 @@ The React frontend is connected to the Cloudflare Pages project **velora**.
 - Output directory: `apps/web/dist`
 - Node.js build version: `20`
 
-The SPA fallback is defined in `apps/web/public/_redirects`. Pages hosts the web frontend; the Fastify API remains a separate Node.js service and must be deployed separately. Set `VITE_API_URL` to that API's HTTPS origin at Pages build time, and configure the API's `WEB_ORIGIN` to include the Pages production URL. Do not put `DATABASE_URL` in Pages build variables or frontend code.
+The SPA fallback is defined in `apps/web/public/_redirects`. The Pages Function at `functions/api/[[path]].ts` proxies same-origin `/api/*` requests to the API, so browser session cookies remain on the Velora Pages origin.
+
+### Neon Functions
+
+The Fastify API is deployed as the Neon Function `veloraapi` on the Velora project's default branch. Neon injects the private `DATABASE_URL` automatically; it is not copied into Cloudflare or the frontend.
+
+The GitHub Actions workflow `Build Neon Function bundle` bundles the API for Node.js 24. The deployment bundle is published as a workflow artifact and an encoded build branch so it can be deployed without adding a manually configured database secret.
+
+Cloudflare Pages has the non-secret `VELORA_API_ORIGIN` variable configured for production and preview deployments. Do not put `DATABASE_URL` in Pages variables or frontend code.
 
 ## Project API
 
@@ -91,20 +104,21 @@ Project queries are always scoped to the authenticated account.
 - `GET /api/v1/auth/me` — get the signed-in user.
 - `POST /api/v1/auth/logout` — revoke the current session.
 
-Passwords must be 12–128 characters. Authentication endpoints are rate limited. Session tokens are random, HttpOnly cookies; only their SHA-256 hashes are stored in PostgreSQL. Passwords are hashed with Argon2id.
+Passwords must be 12–128 characters. Authentication endpoints are rate limited. Passwords use Node.js scrypt with a unique random salt. Session tokens are random, HttpOnly cookies; only their SHA-256 hashes are stored in PostgreSQL. Production cookies use Secure and SameSite=None so the Pages proxy can maintain the session.
 
 ## Database
 
-The schema is in `database/migrations/001_accounts.sql` and is already applied to the dedicated Neon project named **Velora**. The separate AtDev Accounts database is not used.
+The schema is in `database/migrations/001_accounts.sql` and `database/migrations/002_projects.sql`; both are applied to the dedicated Neon project named **Velora**. The separate AtDev Accounts database is not used.
 
 ## Configuration
 
-- `DATABASE_URL` — private Neon PostgreSQL connection string (required).
-- `PORT` — API port (default: `8787`).
-- `HOST` — bind address (default: `0.0.0.0`).
+- `DATABASE_URL` — private Neon PostgreSQL connection string (required locally; injected by Neon Functions in production).
+- `PORT` — local API port (default: `8787`).
+- `HOST` — local bind address (default: `0.0.0.0`).
 - `WEB_ORIGIN` — comma-separated allowed web origins.
 - `NODE_ENV` — set to `production` to enable Secure cookies.
 - `DB_POOL_MAX` — maximum API database connections (default: `5`).
+- `VELORA_API_ORIGIN` — Pages Functions upstream API origin (Cloudflare Pages setting).
 
 ## Quality checks
 
