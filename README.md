@@ -6,25 +6,26 @@ Velora is an independent digital workspace for people who build things: develope
 
 ## Current release
 
-**0.1.0 — Foundation**
+**0.2.0 — Independent accounts**
 
-The first implementation includes:
-- A responsive workspace dashboard.
-- Project creation, status changes and search.
-- Local browser persistence for the first personal workspace.
-- A small Fastify API with health and platform metadata endpoints.
+- Responsive workspace dashboard and project management UI.
+- Independent Velora registration and sign-in API.
+- User records and revocable sessions stored in a dedicated Neon PostgreSQL project.
+- Argon2id password hashing; random session tokens are stored only as SHA-256 hashes.
+- HttpOnly, SameSite=Lax session cookies and rate-limited authentication endpoints.
 - Automated type-checking, tests and production builds through GitHub Actions.
 
-> This is an early foundation, not a finished collaboration service. Accounts, shared workspaces, invitations, synchronization and community publishing are planned for later releases and are not represented as working features yet.
+Accounts are now implemented in the API. The web dashboard's account screens and cloud-synced project ownership are the next integration step; the existing project list remains browser-local until that work is complete. Email verification and password recovery are not enabled yet.
 
 ## Repository structure
 
 ```text
 apps/
-  api/       Fastify HTTP API
+  api/       Fastify HTTP API and authentication
   web/       React + TypeScript application
-packages/    Shared packages (future modules)
-modules/     Product domains (future modules)
+packages/    Shared packages
+database/
+  migrations/ PostgreSQL schema
 .github/
   workflows/ci.yml
 ```
@@ -33,6 +34,7 @@ modules/     Product domains (future modules)
 
 - Node.js 20 or newer
 - npm 10 or newer
+- A Neon PostgreSQL database
 
 ## Run locally
 
@@ -41,6 +43,8 @@ Install dependencies from the repository root:
 ```bash
 npm install
 ```
+
+Copy `.env.example` to `.env` in `apps/api` and set `DATABASE_URL` to the connection string from the dedicated Velora Neon project. Never expose this value in frontend variables or commit it.
 
 Start the web application:
 
@@ -56,15 +60,27 @@ npm run dev:api
 
 The web app runs at `http://localhost:5173`. The API listens on `http://localhost:8787` by default.
 
-## API
+## Authentication API
 
-- `GET /health` — service health and version.
-- `GET /api/v1/platform` — public platform metadata.
+- `POST /api/v1/auth/register` — create an account (email, displayName, password).
+- `POST /api/v1/auth/login` — start a session.
+- `GET /api/v1/auth/me` — get the signed-in user.
+- `POST /api/v1/auth/logout` — revoke the current session.
 
-Configuration:
+Passwords must be 12–128 characters. Authentication endpoints are rate limited. Session tokens are random, HttpOnly cookies; only their SHA-256 hashes are stored in PostgreSQL. Passwords are hashed with Argon2id.
+
+## Database
+
+The schema is in `database/migrations/001_accounts.sql` and is already applied to the dedicated Neon project named **Velora**. The separate AtDev Accounts database is not used.
+
+## Configuration
+
+- `DATABASE_URL` — private Neon PostgreSQL connection string (required).
 - `PORT` — API port (default: `8787`).
 - `HOST` — bind address (default: `0.0.0.0`).
-- `WEB_ORIGIN` — comma-separated allowed web origins. When unset, CORS is permissive for local development.
+- `WEB_ORIGIN` — comma-separated allowed web origins.
+- `NODE_ENV` — set to `production` to enable Secure cookies.
+- `DB_POOL_MAX` — maximum API database connections (default: `5`).
 
 ## Quality checks
 
