@@ -9,7 +9,7 @@ export default {
     const method = request.method.toUpperCase();
     const payload = ["GET", "HEAD"].includes(method)
       ? undefined
-      : Buffer.from(await request.arrayBuffer());
+      : new Uint8Array(await request.arrayBuffer());
 
     const result = await app.inject({
       method,
@@ -28,7 +28,9 @@ export default {
       }
     }
 
-    const body = [204, 304].includes(result.statusCode) ? null : result.rawPayload;
+    const body = [204, 304].includes(result.statusCode)
+      ? null
+      : new Uint8Array(result.rawPayload);
     return new Response(body, { status: result.statusCode, headers });
   },
 };
