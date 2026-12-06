@@ -75,7 +75,7 @@ export async function registerAuthRoutes(
 
       let users: UserRow[];
       try {
-        users = await db<UserRow>`
+        users = await db<UserRow[]>`
           INSERT INTO users (email, display_name, password_hash)
           VALUES (${email}, ${displayName}, ${passwordHash})
           RETURNING id, email, display_name, password_hash, created_at
@@ -116,7 +116,7 @@ export async function registerAuthRoutes(
     },
     async (request, reply) => {
       const email = request.body.email.trim().toLowerCase();
-      const users = await db<UserRow>`
+      const users = await db<UserRow[]>`
         SELECT id, email, display_name, password_hash, created_at
         FROM users WHERE email_normalized = ${email} LIMIT 1
       `;
@@ -141,7 +141,7 @@ export async function registerAuthRoutes(
     const token = request.cookies[COOKIE_NAME];
     if (!token) return reply.code(401).send({ error: "not_authenticated" });
 
-    const rows = await db<UserRow>`
+    const rows = await db<UserRow[]>`
       SELECT u.id, u.email, u.display_name, u.password_hash, u.created_at
       FROM user_sessions s
       JOIN users u ON u.id = s.user_id
