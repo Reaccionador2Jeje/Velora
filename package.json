@@ -1,6 +1,6 @@
 {
   "name": "velora",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "A universal platform for developers, creators, teams and communities.",
   "workspaces": [
