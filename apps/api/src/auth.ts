@@ -32,7 +32,7 @@ function cookieOptions(secure: boolean) {
     path: "/",
     httpOnly: true,
     secure,
-    sameSite: "lax" as const,
+    sameSite: secure ? ("none" as const) : ("lax" as const),
     maxAge: SESSION_DAYS * 24 * 60 * 60,
   };
 }
