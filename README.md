@@ -6,16 +6,17 @@ Velora is an independent digital workspace for people who build things: develope
 
 ## Current release
 
-**0.2.0 — Independent accounts**
+**0.3.0 — Cloud projects**
 
 - Responsive workspace dashboard and project management UI.
 - Independent Velora registration and sign-in API.
 - User records and revocable sessions stored in a dedicated Neon PostgreSQL project.
 - Argon2id password hashing; random session tokens are stored only as SHA-256 hashes.
 - HttpOnly, SameSite=Lax session cookies and rate-limited authentication endpoints.
+- Account-owned cloud projects stored in Neon, with owner-scoped list, create, status update and delete endpoints.
 - Automated type-checking, tests and production builds through GitHub Actions.
 
-Accounts are now implemented in the API. The web dashboard's account screens and cloud-synced project ownership are the next integration step; the existing project list remains browser-local until that work is complete. Email verification and password recovery are not enabled yet.
+Accounts and personal cloud projects are implemented. Signing in loads the account's projects from Neon; guests can still use a temporary browser-local workspace. Email verification, password recovery, shared team spaces and real-time collaboration are not enabled yet.
 
 ## Repository structure
 
@@ -59,6 +60,15 @@ npm run dev:api
 ```
 
 The web app runs at `http://localhost:5173`. The API listens on `http://localhost:8787` by default.
+
+## Project API
+
+- `GET /api/v1/projects` — list the signed-in user's projects.
+- `POST /api/v1/projects` — create a project for the signed-in user.
+- `PATCH /api/v1/projects/:id` — update a project status (owner only).
+- `DELETE /api/v1/projects/:id` — delete a project (owner only).
+
+Project queries are always scoped to the authenticated account.
 
 ## Authentication API
 
