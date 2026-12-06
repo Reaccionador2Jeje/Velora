@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   ArrowDownRight, ArrowUpRight, Bell, Check, ChevronDown, CircleHelp,
   Command, Compass, FolderKanban, Grid2X2, LayoutDashboard, LifeBuoy,
@@ -33,7 +33,7 @@ function App() {
 
   const visibleProjects = useMemo(() => filterProjects(projects, query), [projects, query]);
 
-  function submitProject(event: React.FormEvent<HTMLFormElement>) {
+  function submitProject(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!name.trim()) return;
     setProjects((current) => [createProject(name, description), ...current]);
