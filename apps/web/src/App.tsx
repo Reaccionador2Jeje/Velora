@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   ArrowDownRight, ArrowUpRight, Bell, Check, ChevronDown, CircleHelp,
   Command, Compass, FolderKanban, Grid2X2, LayoutDashboard, LifeBuoy,
-  Menu, Plus, Search, Settings2, Sparkles, Users, X, Zap,
+  Menu, Plus, Search, Settings2, Sparkles, Users, X, Zap, Github,
 } from "lucide-react";
 import { createProject, filterProjects, starterProjects, type Project } from "./model";
 import CreateStudio from "./CreateStudio";
@@ -62,6 +62,30 @@ function App() {
     }
     void restoreSession();
     return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const oauthStatus = params.get("auth");
+    if (!oauthStatus) return;
+    const messages: Record<string, string> = {
+      success: "Signed in with your provider.",
+      oauth_account_exists: "An account with this email already exists. Sign in with your Velora password first; account linking will be available in account settings.",
+      oauth_cancelled: "Sign-in was cancelled.",
+      oauth_state_invalid: "The sign-in session expired or could not be verified. Please try again.",
+      oauth_not_configured: "This sign-in provider is not configured yet.",
+      oauth_failed: "Could not complete provider sign-in. Please try again.",
+      oauth_code_missing: "The provider did not return an authorization code.",
+    };
+    if (oauthStatus !== "success") {
+      setAuthMode("login");
+      setAuthModalOpen(true);
+      setAuthError(messages[oauthStatus] ?? messages.oauth_failed);
+    } else {
+      setNotice(messages.success);
+      void requestCloudProjects().then(setProjects).catch(() => undefined);
+    }
+    window.history.replaceState({}, "", window.location.pathname);
   }, []);
 
   async function submitAuth(event: FormEvent<HTMLFormElement>) {
@@ -284,6 +308,11 @@ function App() {
         <form className="project-modal auth-modal" onSubmit={submitAuth}>
           <div className="modal-heading"><div><div className="eyebrow">YOUR VELORA IDENTITY</div><h2>{authMode === "register" ? "Create your account." : "Welcome back."}</h2></div><button type="button" className="icon-button" aria-label="Close dialog" onClick={() => setAuthModalOpen(false)}><X size={18} /></button></div>
           <p className="modal-intro">One independent account for your projects and creative spaces.</p>
+          <div className="oauth-buttons">
+            <a className="oauth-button" href={API_BASE + "/api/v1/auth/oauth/github"}><Github size={17} /> Continue with GitHub</a>
+            <a className="oauth-button" href={API_BASE + "/api/v1/auth/oauth/google"}><span className="google-mark">G</span> Continue with Google</a>
+          </div>
+          <div className="auth-divider"><span>OR CONTINUE WITH EMAIL</span></div>
           {authMode === "register" && <label className="field-label">Display name<input autoComplete="name" required minLength={2} maxLength={48} value={authDisplayName} onChange={(event) => setAuthDisplayName(event.target.value)} placeholder="How should we call you?" /></label>}
           <label className="field-label">Email<input autoComplete="email" type="email" required maxLength={254} value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} placeholder="you@example.com" /></label>
           <label className="field-label">Password<input autoComplete={authMode === "register" ? "new-password" : "current-password"} type="password" required minLength={authMode === "register" ? 12 : 1} maxLength={128} value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} placeholder={authMode === "register" ? "At least 12 characters" : "Your password"} /></label>
