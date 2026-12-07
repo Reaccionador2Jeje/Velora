@@ -15,7 +15,8 @@
     "@fastify/rate-limit": "^10.2.1",
     "fastify": "^5.2.1",
     "postgres": "^3.4.5",
-    "dotenv": "^16.4.7"
+    "dotenv": "^16.4.7",
+    "@opencode/client": "latest"
   },
   "devDependencies": {
     "@types/node": "^22.13.4",
