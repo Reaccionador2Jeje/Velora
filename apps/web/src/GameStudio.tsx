@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { ArrowLeft, Box, Code2, Copy, Eye, EyeOff, Gamepad2, Layers3, MousePointer2, Play, Plus, Save, Square, Trash2, Zap } from "lucide-react";
 import { createGameObject, createScene, renderScene2D, serializeScene, VeloraRuntime, type GameObject2D, type Scene2D } from "../../../packages/game-engine/src";
 import "./GameStudio.css";
@@ -74,7 +74,7 @@ export default function GameStudio({ onOpenCreate }: Props) {
     setSelectedId(null);
   }
 
-  function pointerDown(event: React.PointerEvent<HTMLCanvasElement>) {
+  function pointerDown(event: ReactPointerEvent<HTMLCanvasElement>) {
     if (playing) return;
     const canvas = event.currentTarget;
     const rect = canvas.getBoundingClientRect();
