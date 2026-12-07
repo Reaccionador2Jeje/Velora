@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { ArrowLeft, Box, Code2, Copy, Eye, EyeOff, Gamepad2, Layers3, MousePointer2, Play, Plus, Save, Square, Trash2, Zap } from "lucide-react";
 import { createGameObject, createScene, renderScene2D, serializeScene, VeloraRuntime, type GameObject2D, type Scene2D } from "../../../packages/game-engine/src";
+import GameStudio3D from "./GameStudio3D";
 import "./GameStudio.css";
 
 type Props = { onOpenCreate: (prompt: string) => void };
@@ -8,7 +9,7 @@ type Props = { onOpenCreate: (prompt: string) => void };
 export default function GameStudio({ onOpenCreate }: Props) {
   const [scene, setScene] = useState<Scene2D>(() => createScene());
   const [selectedId, setSelectedId] = useState<string | null>(() => null);
-  const [playing, setPlaying] = useState(false);
+  const [playing, setPlaying] = useState(false);\n  const [editorMode, setEditorMode] = useState<"2D" | "3D">("2D");
   const [panel, setPanel] = useState<"inspector" | "code">("inspector");
   const [script, setScript] = useState("// Velora Script — TypeScript-like game logic\nfunction onUpdate(delta: number) {\n  // Add gameplay behavior here.\n}\n");
   const [notice, setNotice] = useState("Scene ready");
@@ -121,7 +122,7 @@ export default function GameStudio({ onOpenCreate }: Props) {
         </div>
       </header>
       <div className="game-studio-toolbar">
-        <button className="game-tool-button active"><MousePointer2 size={15} /> Select</button>
+        <button className="game-tool-button active"><MousePointer2 size={15} /> Select</button>\n        <button className="game-tool-button" onClick={() => setEditorMode("3D")}><Box size={15} /> 3D Workspace</button>
         <button className="game-tool-button" onClick={addObject}><Plus size={15} /> Add object</button>
         <button className="game-tool-button" onClick={duplicateObject} disabled={!selected}><Copy size={15} /> Duplicate</button>
         <span className="game-toolbar-divider" />
