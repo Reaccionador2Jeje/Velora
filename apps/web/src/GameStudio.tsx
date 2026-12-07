@@ -115,7 +115,7 @@ export default function GameStudio({ onOpenCreate }: Props) {
   return (
     <section className="game-studio">
       <header className="game-studio-header">
-        <div className="game-studio-brand"><span className="game-studio-mark"><Gamepad2 size={18} /></span><div><strong>VELORA Game Engine</strong><small>Native engine · 0.1.0</small></div></div>
+        <div className="game-studio-brand"><span className="game-studio-mark"><Gamepad2 size={18} /></span><div><strong>VELORA Game Engine</strong><small>Native engine · 0.2.0</small></div></div>
         <div className="game-studio-actions">
           <span className="game-engine-status"><i /> {playing ? "PLAYING" : "EDITOR"}</span>
           <button className="game-tool-button" onClick={saveScene}><Save size={15} /> Export scene</button>
