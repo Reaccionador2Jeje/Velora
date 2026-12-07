@@ -102,4 +102,32 @@ export async function registerAgentRoutes(app: FastifyInstance, db: Sql) {
       return reply.code(502).send({ error: "ai_prompt_failed", message: "OpenCode could not accept this message." });
     }
   });
+
+  app.get<{ Params: { sessionId: string } }>("/api/v1/ai/sessions/:sessionId/messages", {
+    schema: {
+      params: { type: "object", required: ["sessionId"], properties: { sessionId: { type: "string", format: "uuid" } } },
+    },
+  }, async (request, reply) => {
+    const users = await getAuthenticatedUser(db, request.cookies[COOKIE_NAME]);
+    if (!users) return reply.code(401).send({ error: "not_authenticated" });
+    const client = getOpenCodeClient();
+    if (!client) return reply.code(503).send({ error: "ai_runtime_not_configured" });
+    const rows = await db.unsafe(
+      "SELECT opencode_session_id, workspace_path FROM ai_sessions WHERE id = $1 AND owner_id = $2 LIMIT 1",
+      [request.params.sessionId, users.id],
+    ) as { opencode_session_id: string; workspace_path: string }[];
+    const session = rows[0];
+    if (!session) return reply.code(404).send({ error: "ai_session_not_found" });
+    try {
+      const result = await client.session.messages(
+        { sessionID: session.opencode_session_id, limit: "50", order: "asc" },
+        { location: { directory: session.workspace_path } },
+      );
+      return { messages: result.data };
+    } catch (error) {
+      request.log.error({ err: error }, "Could not read OpenCode messages");
+      return reply.code(502).send({ error: "ai_messages_failed" });
+    }
+  });
+
 }
