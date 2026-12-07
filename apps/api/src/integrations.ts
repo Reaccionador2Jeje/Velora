@@ -5,14 +5,14 @@ import { getAuthenticatedUser } from "./auth.js";
 
 const SESSION_COOKIE = "velora_session";
 const STATE_COOKIE = "velora_integration_state";
-type Provider = "github" | "gitlab";
+type Provider = "github";
 
 function providerOf(value: string): Provider | null {
-  return value === "github" || value === "gitlab" ? value : null;
+  return value === "github" ? value : null;
 }
 
 function config(provider: Provider) {
-  const prefix = provider === "github" ? "GITHUB_REPO" : "GITLAB";
+  const prefix = "GITHUB_REPO";
   const clientId = process.env[prefix + "_CLIENT_ID"];
   const clientSecret = process.env[prefix + "_CLIENT_SECRET"];
   return clientId && clientSecret ? { clientId, clientSecret } : null;
@@ -61,9 +61,7 @@ function stateMatches(expected: string | undefined, actual: string | undefined) 
 
 async function providerFetch<T>(url: string, token: string, provider: Provider): Promise<T> {
   const response = await fetch(url, {
-    headers: provider === "github"
-      ? { authorization: "Bearer " + token, accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28" }
-      : { authorization: "Bearer " + token },
+    headers: { authorization: "Bearer " + token, accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28" },
     signal: AbortSignal.timeout(15_000),
   });
   if (!response.ok) throw new Error(provider + "_api_http_" + response.status);
@@ -80,14 +78,12 @@ export async function registerIntegrationRoutes(app: FastifyInstance, db: Sql, s
     if (!credentials) return reply.redirect(baseUrl(request) + "/?integration=not_configured");
     const state = randomBytes(32).toString("base64url");
     reply.setCookie(STATE_COOKIE, state, stateCookieOptions(secureCookies));
-    const url = provider === "github"
-      ? new URL("https://github.com/login/oauth/authorize")
-      : new URL("https://gitlab.com/oauth/authorize");
+    const url = new URL("https://github.com/login/oauth/authorize");
     url.searchParams.set("client_id", credentials.clientId);
     url.searchParams.set("redirect_uri", callbackUrl(request, provider));
     url.searchParams.set("response_type", "code");
     url.searchParams.set("state", state);
-    url.searchParams.set("scope", provider === "github" ? "repo read:user" : "read_user read_repository write_repository");
+    url.searchParams.set("scope", "repo read:user");
     return reply.redirect(url.toString());
   });
 
@@ -111,39 +107,21 @@ export async function registerIntegrationRoutes(app: FastifyInstance, db: Sql, s
         let providerUserId = "";
         let username = "";
 
-        if (provider === "github") {
-          const tokenResponse = await fetch("https://github.com/login/oauth/access_token", {
-            method: "POST",
-            headers: { accept: "application/json", "content-type": "application/json" },
-            body: JSON.stringify({
-              client_id: credentials.clientId, client_secret: credentials.clientSecret,
-              code: request.query.code, redirect_uri: redirectUri,
-            }),
-            signal: AbortSignal.timeout(15_000),
-          });
-          const token = await tokenResponse.json() as { access_token?: string; error?: string };
-          if (!tokenResponse.ok || !token.access_token) throw new Error(token.error || "github_token_exchange_failed");
-          accessToken = token.access_token;
-          const profile = await providerFetch<{ id: number; login: string }>("https://api.github.com/user", accessToken, provider);
-          providerUserId = String(profile.id);
-          username = profile.login;
-        } else {
-          const tokenResponse = await fetch("https://gitlab.com/oauth/token", {
-            method: "POST",
-            headers: { "content-type": "application/x-www-form-urlencoded" },
-            body: new URLSearchParams({
-              client_id: credentials.clientId, client_secret: credentials.clientSecret,
-              code: request.query.code, redirect_uri: redirectUri, grant_type: "authorization_code",
-            }),
-            signal: AbortSignal.timeout(15_000),
-          });
-          const token = await tokenResponse.json() as { access_token?: string; error?: string };
-          if (!tokenResponse.ok || !token.access_token) throw new Error(token.error || "gitlab_token_exchange_failed");
-          accessToken = token.access_token;
-          const profile = await providerFetch<{ id: number; username: string }>("https://gitlab.com/api/v4/user", accessToken, provider);
-          providerUserId = String(profile.id);
-          username = profile.username;
-        }
+        const tokenResponse = await fetch("https://github.com/login/oauth/access_token", {
+          method: "POST",
+          headers: { accept: "application/json", "content-type": "application/json" },
+          body: JSON.stringify({
+            client_id: credentials.clientId, client_secret: credentials.clientSecret,
+            code: request.query.code, redirect_uri: redirectUri,
+          }),
+          signal: AbortSignal.timeout(15_000),
+        });
+        const token = await tokenResponse.json() as { access_token?: string; error?: string };
+        if (!tokenResponse.ok || !token.access_token) throw new Error(token.error || "github_token_exchange_failed");
+        accessToken = token.access_token;
+        const profile = await providerFetch<{ id: number; login: string }>("https://api.github.com/user", accessToken, provider);
+        providerUserId = String(profile.id);
+        username = profile.login;
 
         await db`
           INSERT INTO connected_repositories (user_id, provider, provider_user_id, username, access_token_encrypted)
@@ -189,22 +167,12 @@ export async function registerIntegrationRoutes(app: FastifyInstance, db: Sql, s
     if (!rows[0]) return reply.code(404).send({ error: "provider_not_connected" });
     try {
       const token = decryptToken(rows[0].access_token_encrypted);
-      if (provider === "github") {
-        const repos = await providerFetch<Array<{ id: number; full_name: string; html_url: string; private: boolean; default_branch: string; permissions?: { push?: boolean } }>>(
-          "https://api.github.com/user/repos?sort=updated&per_page=100&affiliation=owner,collaborator,organization_member", token, provider);
-        return { repositories: repos.map((repo) => ({
-          id: String(repo.id), name: repo.full_name, url: repo.html_url,
-          private: repo.private, defaultBranch: repo.default_branch,
-          canWrite: Boolean(repo.permissions?.push), provider,
-        })) };
-      }
-      const repos = await providerFetch<Array<{ id: number; path_with_namespace: string; web_url: string; visibility: string; default_branch: string | null; permissions?: { project_access?: { access_level?: number }; group_access?: { access_level?: number } } }>>(
-        "https://gitlab.com/api/v4/projects?membership=true&order_by=last_activity_at&per_page=100", token, provider);
+      const repos = await providerFetch<Array<{ id: number; full_name: string; html_url: string; private: boolean; default_branch: string; permissions?: { push?: boolean } }>>(
+        "https://api.github.com/user/repos?sort=updated&per_page=100&affiliation=owner,collaborator,organization_member", token, provider);
       return { repositories: repos.map((repo) => ({
-        id: String(repo.id), name: repo.path_with_namespace, url: repo.web_url,
-        private: repo.visibility !== "public", defaultBranch: repo.default_branch,
-        canWrite: Math.max(repo.permissions?.project_access?.access_level ?? 0, repo.permissions?.group_access?.access_level ?? 0) >= 30,
-        provider,
+        id: String(repo.id), name: repo.full_name, url: repo.html_url,
+        private: repo.private, defaultBranch: repo.default_branch,
+        canWrite: Boolean(repo.permissions?.push), provider,
       })) };
     } catch (error) {
       request.log.error({ err: error, provider }, "Could not list connected repositories");
