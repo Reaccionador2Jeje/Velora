@@ -180,7 +180,7 @@ export async function registerAuthRoutes(app: FastifyInstance, db: Sql, secureCo
     const provider = providerFrom(request.params.provider);
     if (!provider) return reply.code(404).send({ error: "oauth_provider_not_supported" });
     const config = configuredProvider(provider);
-    if (!config) return reply.code(503).send({ error: "oauth_provider_not_configured", provider });
+    if (!config) return reply.redirect(frontendRedirect(request, "oauth_not_configured"));
     const state = randomBytes(32).toString("base64url");
     reply.setCookie(OAUTH_STATE_COOKIE, state, stateCookieOptions(secureCookies));
     const url = provider === "github"
