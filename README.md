@@ -16,10 +16,11 @@ Velora is an independent digital workspace for people who build things: develope
 - Owner-scoped cloud project list, create, status update and delete endpoints.
 - Cloudflare Pages hosting for the web application, with a same-origin Pages Functions API proxy.
 - Velora Create interface and authenticated API routes integrated with the official OpenCode TypeScript client.
+- Per-user GitHub and GitLab repository connections, with provider tokens encrypted at rest by the API and repository listing endpoints for authorized OpenCode workflows.
 - OpenCode sessions are associated with owner-scoped Velora projects and persisted in Neon.
 - Automated type-checking, tests and production builds through GitHub Actions.
 
-Accounts and personal cloud projects are implemented. Signing in loads the account's projects from Neon; guests can still use a temporary browser-local workspace. GitHub and Google OAuth sign-in are supported when their provider credentials are configured. Existing email/password accounts are not silently merged with OAuth identities; linking providers from account settings is a separate future feature. Email verification, password recovery, shared team spaces and real-time collaboration are not enabled yet.
+Accounts and personal cloud projects are implemented. Signing in loads the account's projects from Neon; guests can still use a temporary browser-local workspace. GitHub and Google OAuth sign-in are supported when their provider credentials are configured. GitHub and GitLab repository access is a separate, explicit connection managed per Velora user. Existing email/password accounts are not silently merged with OAuth identities; linking providers from account settings is a separate future feature. Email verification, password recovery, shared team spaces and real-time collaboration are not enabled yet.
 
 ## Repository structure
 
@@ -105,6 +106,25 @@ Project queries are always scoped to the authenticated account.
 - `GET /api/v1/auth/me` — get the signed-in user.
 - `POST /api/v1/auth/logout` — revoke the current session.
 
+## Repository integrations
+
+Repository connections are separate from Velora sign-in. A signed-in user explicitly authorizes GitHub or GitLab; Velora stores provider access tokens encrypted with AES-256-GCM and never returns tokens to the browser.
+
+- `GET /api/v1/integrations` — list connected providers (no credentials returned).
+- `GET /api/v1/integrations/:provider/connect` — begin GitHub or GitLab authorization.
+- `GET /api/v1/integrations/:provider/callback` — OAuth callback.
+- `GET /api/v1/integrations/:provider/repositories` — list repositories available to the connected account.
+- `DELETE /api/v1/integrations/:provider` — disconnect a provider and delete its stored token.
+
+Run `database/migrations/004_connected_repositories.sql` against the Velora Neon database before deploying the API. The API requires `INTEGRATION_TOKEN_ENCRYPTION_KEY`, a private 32-byte key encoded as 64 hexadecimal characters. Generate it in a trusted terminal with `openssl rand -hex 32`; store it only as a private Neon Function environment variable and keep a secure backup. Do not commit it or send it in chat.
+
+Register these callback URLs in separate provider OAuth applications:
+
+- GitHub: `https://velora-54z.pages.dev/api/v1/integrations/github/callback`
+- GitLab: `https://velora-54z.pages.dev/api/v1/integrations/gitlab/callback`
+
+Configure `GITHUB_REPO_CLIENT_ID`, `GITHUB_REPO_CLIENT_SECRET`, `GITLAB_CLIENT_ID`, and `GITLAB_CLIENT_SECRET` as private API runtime variables. GitHub requests `repo read:user`; GitLab requests `read_user read_repository write_repository`. For local development, register matching local callbacks using `http://localhost:8787` as the origin.
+
 Passwords must be 12–128 characters. Authentication endpoints are rate limited. Passwords use Node.js scrypt with a unique random salt. Session tokens are random, HttpOnly cookies; only their SHA-256 hashes are stored in PostgreSQL. Production cookies use Secure and SameSite=None so the Pages proxy can maintain the session.
 
 ## Database
@@ -123,6 +143,9 @@ The account schema is in `database/migrations/001_accounts.sql`. The `ai_session
 - `OAUTH_CALLBACK_BASE_URL` — optional OAuth callback origin override; use `http://localhost:8787` for local API development.
 - `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` — GitHub OAuth App credentials.
 - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` — Google OAuth 2.0 Web client credentials.
+- `GITHUB_REPO_CLIENT_ID` / `GITHUB_REPO_CLIENT_SECRET` — separate GitHub OAuth App for repository access.
+- `GITLAB_CLIENT_ID` / `GITLAB_CLIENT_SECRET` — GitLab OAuth application for repository access.
+- `INTEGRATION_TOKEN_ENCRYPTION_KEY` — private 32-byte AES-256-GCM key encoded as 64 hexadecimal characters.
 - `VELORA_API_ORIGIN` — Pages Functions upstream API origin (Cloudflare Pages setting; not configured until the API is deployed).\n- `OPENCODE_SERVER_URL` — private OpenCode server URL reachable by the API.\n- `OPENCODE_PASSWORD` — OpenCode HTTP Basic authentication password.\n- `VELORA_WORKSPACE_ROOT` — shared persistent workspace root mounted into both API and OpenCode.
 
 ### GitHub and Google sign-in setup
