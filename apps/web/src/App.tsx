@@ -37,7 +37,8 @@ function App() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [notice, setNotice] = useState("");
-  const [authUser, setAuthUser] = useState<AuthUser | null>(null);\n  const [createPrompt, setCreatePrompt] = useState("");
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [createPrompt, setCreatePrompt] = useState("");
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
   const [authEmail, setAuthEmail] = useState("");
