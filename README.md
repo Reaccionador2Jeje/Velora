@@ -6,7 +6,7 @@ Velora is an independent digital workspace for people who build things: develope
 
 ## Current release
 
-**0.3.0 — Cloud projects and hosted API**
+**0.3.0 — Cloud projects and Velora Create foundation**
 
 - Responsive workspace dashboard and project management UI.
 - Independent Velora registration and sign-in API.
@@ -14,8 +14,9 @@ Velora is an independent digital workspace for people who build things: develope
 - Passwords hashed with Node.js scrypt; random session tokens are stored only as SHA-256 hashes.
 - HttpOnly session cookies, Secure in production, and rate-limited authentication endpoints.
 - Owner-scoped cloud project list, create, status update and delete endpoints.
-- Cloudflare Pages hosting with a same-origin Pages Functions API proxy.
-- Neon Functions hosts the Fastify API beside the database; Neon injects `DATABASE_URL` at runtime.
+- Cloudflare Pages hosting for the web application, with a same-origin Pages Functions API proxy.
+- Velora Create interface and authenticated API routes integrated with the official OpenCode TypeScript client.
+- OpenCode sessions are associated with owner-scoped Velora projects and persisted in Neon.
 - Automated type-checking, tests and production builds through GitHub Actions.
 
 Accounts and personal cloud projects are implemented. Signing in loads the account's projects from Neon; guests can still use a temporary browser-local workspace. Email verification, password recovery, shared team spaces and real-time collaboration are not enabled yet.
@@ -37,7 +38,7 @@ database/
 
 ## Requirements
 
-- Node.js 20 or newer
+- Node.js 22 or newer
 - npm 10 or newer
 - A Neon PostgreSQL database
 
@@ -76,7 +77,7 @@ The web app runs at `http://localhost:5173`. The API listens on `http://localhos
 - Root directory: repository root
 - Build command: `npm run build --workspace @velora/web`
 - Output directory: `apps/web/dist`
-- Node.js build version: `20`
+- Node.js build version: `22`
 
 The SPA fallback is defined in `apps/web/public/_redirects`. The Pages Function at `functions/api/[[path]].ts` proxies same-origin `/api/*` requests to the API, so browser session cookies remain on the Velora Pages origin.
 
@@ -108,17 +109,17 @@ Passwords must be 12–128 characters. Authentication endpoints are rate limited
 
 ## Database
 
-The schema is in `database/migrations/001_accounts.sql` and `database/migrations/002_projects.sql`; both are applied to the dedicated Neon project named **Velora**. The separate AtDev Accounts database is not used.
+The account schema is in `database/migrations/001_accounts.sql`. The `ai_sessions` ownership table is in `database/migrations/002_ai_sessions.sql` and has been applied to the dedicated Neon project named **Velora**. The existing `projects` table is also in that database. The separate AtDev Accounts database is not used.
 
 ## Configuration
 
-- `DATABASE_URL` — private Neon PostgreSQL connection string (required locally; injected by Neon Functions in production).
+- `DATABASE_URL` — private Neon PostgreSQL connection string (required by the API runtime).
 - `PORT` — local API port (default: `8787`).
 - `HOST` — local bind address (default: `0.0.0.0`).
 - `WEB_ORIGIN` — comma-separated allowed web origins.
 - `NODE_ENV` — set to `production` to enable Secure cookies.
 - `DB_POOL_MAX` — maximum API database connections (default: `5`).
-- `VELORA_API_ORIGIN` — Pages Functions upstream API origin (Cloudflare Pages setting).
+- `VELORA_API_ORIGIN` — Pages Functions upstream API origin (Cloudflare Pages setting; not configured until the API is deployed).\n- `OPENCODE_SERVER_URL` — private OpenCode server URL reachable by the API.\n- `OPENCODE_PASSWORD` — OpenCode HTTP Basic authentication password.\n- `VELORA_WORKSPACE_ROOT` — shared persistent workspace root mounted into both API and OpenCode.
 
 ## Quality checks
 
