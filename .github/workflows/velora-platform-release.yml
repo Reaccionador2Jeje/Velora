@@ -78,6 +78,8 @@ jobs:
       - uses: android-actions/setup-android@v3
       - run: npm install
       - run: npm run build --workspace @velora/web
+      - name: Install Android SDK packages
+        run: sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
       - name: Add Android platform
         working-directory: apps/web
         run: npx cap add android
