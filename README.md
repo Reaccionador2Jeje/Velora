@@ -89,6 +89,20 @@ The GitHub Actions workflow `Build Neon Function bundle` bundles the API for Nod
 
 Cloudflare Pages has the non-secret `VELORA_API_ORIGIN` variable configured for production and preview deployments. Do not put `DATABASE_URL` in Pages variables or frontend code.
 
+
+## Cross-platform application builds
+
+VELORA is packaged for the browser, desktop and Android from the shared React application:
+
+- **Web/PWA:** installable browser app with a web manifest and service-worker app-shell cache.
+- **Linux desktop:** Electron AppImage.
+- **Windows desktop:** Electron NSIS installer.
+- **Android:** Capacitor APK.
+
+Every push to `main` or `feat/velora-game-engine-0.1`, and every manual workflow dispatch, runs `.github/workflows/velora-platform-release.yml`. When all platform jobs succeed, GitHub Actions creates a new prerelease named `VELORA Build <run>.<attempt>` with the web bundle, Linux AppImage, Windows installer and Android APK attached. Releases are intentionally never cleaned up by this workflow.
+
+The generated Android project is built in CI, so the repository does not need to commit Gradle-generated files. The Android build currently produces a debug-signed APK for direct testing; production signing and store distribution are separate release-hardening steps.
+
 ## Project API
 
 - `GET /api/v1/projects` — list the signed-in user's projects.
