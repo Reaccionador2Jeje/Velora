@@ -8,18 +8,23 @@ export default {
     const url = new URL(request.url);
     const method = request.method.toUpperCase();
     const hasBody = !["GET", "HEAD"].includes(method);
-    const payload = hasBody
-      ? Buffer.from(await request.arrayBuffer()).toString("utf8")
-      : undefined;
-
-    // Fastify inject receives a fully buffered payload, not the original
-    // streamed HTTP request. Do not forward framing headers from that stream:
-    // the original Content-Length may no longer match the buffered payload.
+    const rawBody = hasBody ? await request.text() : "";
     const headers = new Headers(request.headers);
+
     headers.delete("content-length");
     headers.delete("transfer-encoding");
     headers.delete("host");
     headers.delete("connection");
+
+    let payload: unknown;
+    if (rawBody.length > 0) {
+      headers.set("content-type", "application/json");
+      try {
+        payload = JSON.parse(rawBody);
+      } catch {
+        payload = rawBody;
+      }
+    }
 
     const result = await app.inject({
       method,
