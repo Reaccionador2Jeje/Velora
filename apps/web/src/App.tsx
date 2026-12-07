@@ -37,7 +37,7 @@ function App() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [notice, setNotice] = useState("");
-  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);\n  const [createPrompt, setCreatePrompt] = useState("");
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
   const [authEmail, setAuthEmail] = useState("");
@@ -227,7 +227,7 @@ function App() {
         </header>
 
         <div className="content">
-          {activeNav === "Create" ? <CreateStudio projects={projects} isSignedIn={Boolean(authUser)} /> : activeNav === "Game Engine" ? <GameStudio onOpenCreate={() => setActiveNav("Create")} /> : <>
+          {activeNav === "Create" ? <CreateStudio projects={projects} isSignedIn={Boolean(authUser)} initialPrompt={createPrompt} onPromptConsumed={() => setCreatePrompt("")} /> : activeNav === "Game Engine" ? <GameStudio onOpenCreate={(prompt) => { setCreatePrompt(prompt); setActiveNav("Create"); }} /> : <>
           <section className="welcome-row">
             <div>
               <div className="eyebrow"><span className="live-dot" /> YOUR CREATIVE SPACE</div>
