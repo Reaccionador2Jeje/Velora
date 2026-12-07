@@ -2,11 +2,14 @@
 
 An independent TypeScript game engine implemented by Velora.
 
-## Version 0.1
-- Editable scene and game-object model.
-- Canvas 2D renderer with a camera-centered world and editor grid.
-- Browser runtime loop with keyboard state and frame timing.
-- Gravity and static-surface AABB collision response.
-- JSON scene serialization and validation.
+## 0.2 — native 3D foundation
 
-Rendering, scene data, runtime timing and the initial physics layer are native Velora code. No third-party game engine is embedded. The 0.1 renderer is 2D; a future 3D renderer will be a separate backend and is not claimed by this release.
+- WebGL 1 renderer with depth testing, back-face culling and shader compilation checks.
+- Perspective camera with orbit controls in the 3D editor.
+- Native cube, plane and pyramid mesh data.
+- Directional diffuse lighting and configurable ambient light.
+- 3D scene/object model, transform inspector and JSON export.
+- Existing 2D renderer, scene editor, runtime loop and initial AABB physics remain available.
+- VELORA Create receives the current 2D or 3D scene as structured JSON context.
+
+The 3D backend is implemented in this repository; it does not embed another game engine. The renderer currently targets WebGL 1 for broad browser compatibility. This is an early 3D foundation, not a complete AAA engine: advanced materials, skeletal animation, physics, asset import and native platform export remain future work.
