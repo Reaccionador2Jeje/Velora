@@ -3,7 +3,7 @@ import { ArrowLeft, Box, Code2, Copy, Eye, EyeOff, Gamepad2, Layers3, MousePoint
 import { createGameObject, createScene, renderScene2D, serializeScene, VeloraRuntime, type GameObject2D, type Scene2D } from "../../../packages/game-engine/src";
 import "./GameStudio.css";
 
-type Props = { onOpenCreate: () => void };
+type Props = { onOpenCreate: (prompt: string) => void };
 
 export default function GameStudio({ onOpenCreate }: Props) {
   const [scene, setScene] = useState<Scene2D>(() => createScene());
@@ -79,7 +79,7 @@ export default function GameStudio({ onOpenCreate }: Props) {
     const canvas = event.currentTarget;
     const rect = canvas.getBoundingClientRect();
     const x = ((event.clientX - rect.left) / rect.width) * 800 - 400;
-    const y = 250 - ((event.clientY - rect.top) / rect.height) * 500;
+    const y = ((event.clientY - rect.top) / rect.height) * 500 - 250;
     const hit = [...scene.objects].reverse().find((object) => object.visible
       && Math.abs(object.transform.position.x - x) <= object.size.x * object.transform.scale.x / 2
       && Math.abs(object.transform.position.y - y) <= object.size.y * object.transform.scale.y / 2);
@@ -94,7 +94,7 @@ export default function GameStudio({ onOpenCreate }: Props) {
     if (playing || !selectedId || event.buttons !== 1) return;
     const rect = event.currentTarget.getBoundingClientRect();
     const x = ((event.clientX - rect.left) / rect.width) * 800 - 400 + dragOffset.current.x;
-    const y = 250 - ((event.clientY - rect.top) / rect.height) * 500 + dragOffset.current.y;
+    const y = ((event.clientY - rect.top) / rect.height) * 500 - 250 + dragOffset.current.y;
     setScene((current) => ({ ...current, objects: current.objects.map((object) => object.id === selectedId
       ? { ...object, transform: { ...object.transform, position: { x: Math.round(x), y: Math.round(y) } } } : object) }));
   }
@@ -128,7 +128,7 @@ export default function GameStudio({ onOpenCreate }: Props) {
         <span className="game-scene-label"><Layers3 size={14} /> {scene.name}</span>
         <span className="game-toolbar-spacer" />
         <button className="game-tool-button" onClick={() => { setPanel("code"); setNotice("Game scripting workspace opened"); }}><Code2 size={15} /> Game Code</button>
-        <button className="game-tool-button" onClick={onOpenCreate}><Zap size={15} /> Open VELORA Create</button>
+        <button className="game-tool-button" onClick={() => onOpenCreate("Actúa como asistente de desarrollo de videojuegos dentro de VELORA Game Engine. Ayúdame a continuar este proyecto. Escena actual (JSON):\n" + serializeScene(scene) + "\nScript de escena:\n" + script)}><Zap size={15} /> Open VELORA Create</button>
       </div>
       <div className="game-studio-workspace">
         <aside className="game-hierarchy">
@@ -160,7 +160,7 @@ export default function GameStudio({ onOpenCreate }: Props) {
             <label className="game-field">Gravity scale<input type="number" step="0.1" value={selected.body.gravityScale} onChange={(e) => updateSelected((o) => ({ ...o, body: { ...o.body, gravityScale: Number(e.target.value) } }))} /></label>
             <button className="game-delete-button" onClick={deleteObject}><Trash2 size={14} /> Delete object</button>
           </div> : <div className="game-inspector-empty">Select an object in the scene to edit its properties.</div>
-          : <div className="game-code-panel"><div className="game-code-intro"><Code2 size={16} /><span>Scene script</span></div><textarea spellCheck={false} value={script} onChange={(e) => setScript(e.target.value)} /><p>Scripts are editable in the studio. Runtime script execution and OpenCode tool access are the next integration layer.</p><button onClick={onOpenCreate}><Zap size={14} /> Continue in VELORA Create</button></div>}
+          : <div className="game-code-panel"><div className="game-code-intro"><Code2 size={16} /><span>Scene script</span></div><textarea spellCheck={false} value={script} onChange={(e) => setScript(e.target.value)} /><p>Scripts are editable in the studio. Runtime script execution and OpenCode tool access are the next integration layer.</p><button onClick={() => onOpenCreate("Continúa el desarrollo de este videojuego en VELORA Game Engine. Escena actual (JSON):\n" + serializeScene(scene) + "\nScript de escena:\n" + script)}><Zap size={14} /> Continue in VELORA Create</button></div>}
         </aside>
       </div>
       <footer className="game-studio-footer"><span><span className="game-live-dot" /> Engine ready</span><span>VELORA Engine · Custom runtime</span><span>Scene data stays in this workspace until exported</span></footer>
