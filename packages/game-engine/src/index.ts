@@ -4,3 +4,7 @@ export * from './scene';
 export * from './physics';
 export * from './renderer2d';
 export * from './runtime';
+export * from './types3d';
+export * from './math3d';
+export * from './scene3d';
+export * from './renderer3d';
