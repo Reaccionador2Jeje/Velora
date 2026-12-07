@@ -133,6 +133,22 @@ function App() {
   }
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const integrationStatus = params.get("integration");
+    if (!integrationStatus) return;
+    const messages: Record<string, string> = {
+      connected: "Repository provider connected.",
+      not_configured: "Repository provider credentials are not configured yet.",
+      sign_in_required: "Sign in to Velora before connecting a repository provider.",
+      authorization_failed: "Repository provider authorization was cancelled or could not be verified.",
+      connection_failed: "Could not connect this repository provider. Check its OAuth configuration.",
+    };
+    setNotice(messages[integrationStatus] ?? "Repository connection updated.");
+    setActiveNav("Settings");
+    window.history.replaceState({}, "", window.location.pathname);
+  }, []);
+
+  useEffect(() => {
     if (!authUser) localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
   }, [projects, authUser]);
 
