@@ -117,7 +117,7 @@ export async function registerAgentRoutes(app: FastifyInstance, db: Sql) {
     const session = rows[0];
     if (!session) return reply.code(404).send({ error: "ai_session_not_found" });
     try {
-      const result = await client.session.messages({
+      const result = await client.session.message.list({
         sessionID: session.opencode_session_id, limit: "50", order: "asc",
       });
       return { messages: result.data };
