@@ -125,6 +125,17 @@ The account schema is in `database/migrations/001_accounts.sql`. The `ai_session
 - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` — Google OAuth 2.0 Web client credentials.
 - `VELORA_API_ORIGIN` — Pages Functions upstream API origin (Cloudflare Pages setting; not configured until the API is deployed).\n- `OPENCODE_SERVER_URL` — private OpenCode server URL reachable by the API.\n- `OPENCODE_PASSWORD` — OpenCode HTTP Basic authentication password.\n- `VELORA_WORKSPACE_ROOT` — shared persistent workspace root mounted into both API and OpenCode.
 
+### GitHub and Google sign-in setup
+
+Create a GitHub OAuth App and a Google OAuth 2.0 Web application client. Register these exact authorized callback URLs with the providers:
+
+- `https://velora-54z.pages.dev/api/v1/auth/oauth/github/callback`
+- `https://velora-54z.pages.dev/api/v1/auth/oauth/google/callback`
+
+Set `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`, and `GOOGLE_CLIENT_SECRET` as private environment variables in the Velora API runtime (Neon Function). Set `VELORA_PUBLIC_URL=https://velora-54z.pages.dev`. Never expose provider secrets in the web app or commit them. For local development, register separate local OAuth clients and set `OAUTH_CALLBACK_BASE_URL=http://localhost:8787`.
+
+GitHub requests only `read:user user:email`; Google requests `openid email profile`. Velora stores the provider's stable account ID and verified email, not the provider access token. An OAuth email that already belongs to a password account is not silently merged.
+
 ## Quality checks
 
 ```bash
