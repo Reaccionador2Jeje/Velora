@@ -57,7 +57,7 @@ jobs:
         env:
           VITE_API_URL: https://velora-54z.pages.dev
       - name: Package desktop application
-        run: npx electron-builder --config electron-builder.yml ${{ matrix.command }}
+        run: npx electron-builder --config electron-builder.yml ${{ matrix.command }} --publish never
       - name: Upload desktop installer
         uses: actions/upload-artifact@v4
         with:
