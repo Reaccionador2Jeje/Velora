@@ -30,14 +30,14 @@ export default function GameStudio({ onOpenCreate }: Props) {
     renderScene2D(context, target, width, height, { selectedId: selectedObject, grid: true });
   }
 
-  useEffect(() => { draw(); }, [scene, selectedId]);
+  useEffect(() => { draw(); }, [scene, selectedId, editorMode]);
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const observer = new ResizeObserver(() => draw());
     observer.observe(canvas);
     return () => observer.disconnect();
-  }, []);
+  }, [editorMode]);
 
   useEffect(() => {
     if (!playing) return;
