@@ -19,7 +19,7 @@ Velora is an independent digital workspace for people who build things: develope
 - OpenCode sessions are associated with owner-scoped Velora projects and persisted in Neon.
 - Automated type-checking, tests and production builds through GitHub Actions.
 
-Accounts and personal cloud projects are implemented. Signing in loads the account's projects from Neon; guests can still use a temporary browser-local workspace. Email verification, password recovery, shared team spaces and real-time collaboration are not enabled yet.
+Accounts and personal cloud projects are implemented. Signing in loads the account's projects from Neon; guests can still use a temporary browser-local workspace. GitHub and Google OAuth sign-in are supported when their provider credentials are configured. Existing email/password accounts are not silently merged with OAuth identities; linking providers from account settings is a separate future feature. Email verification, password recovery, shared team spaces and real-time collaboration are not enabled yet.
 
 ## Repository structure
 
@@ -119,6 +119,10 @@ The account schema is in `database/migrations/001_accounts.sql`. The `ai_session
 - `WEB_ORIGIN` — comma-separated allowed web origins.
 - `NODE_ENV` — set to `production` to enable Secure cookies.
 - `DB_POOL_MAX` — maximum API database connections (default: `5`).
+- `VELORA_PUBLIC_URL` — public Velora frontend URL used for OAuth completion redirects.
+- `OAUTH_CALLBACK_BASE_URL` — optional OAuth callback origin override; use `http://localhost:8787` for local API development.
+- `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` — GitHub OAuth App credentials.
+- `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` — Google OAuth 2.0 Web client credentials.
 - `VELORA_API_ORIGIN` — Pages Functions upstream API origin (Cloudflare Pages setting; not configured until the API is deployed).\n- `OPENCODE_SERVER_URL` — private OpenCode server URL reachable by the API.\n- `OPENCODE_PASSWORD` — OpenCode HTTP Basic authentication password.\n- `VELORA_WORKSPACE_ROOT` — shared persistent workspace root mounted into both API and OpenCode.
 
 ## Quality checks
