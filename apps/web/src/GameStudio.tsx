@@ -9,7 +9,8 @@ type Props = { onOpenCreate: (prompt: string) => void };
 export default function GameStudio({ onOpenCreate }: Props) {
   const [scene, setScene] = useState<Scene2D>(() => createScene());
   const [selectedId, setSelectedId] = useState<string | null>(() => null);
-  const [playing, setPlaying] = useState(false);\n  const [editorMode, setEditorMode] = useState<"2D" | "3D">("2D");
+  const [playing, setPlaying] = useState(false);
+  const [editorMode, setEditorMode] = useState<"2D" | "3D">("2D");
   const [panel, setPanel] = useState<"inspector" | "code">("inspector");
   const [script, setScript] = useState("// Velora Script — TypeScript-like game logic\nfunction onUpdate(delta: number) {\n  // Add gameplay behavior here.\n}\n");
   const [notice, setNotice] = useState("Scene ready");
@@ -91,7 +92,7 @@ export default function GameStudio({ onOpenCreate }: Props) {
     }
   }
 
-  function pointerMove(event: React.PointerEvent<HTMLCanvasElement>) {
+  function pointerMove(event: ReactPointerEvent<HTMLCanvasElement>) {
     if (playing || !selectedId || event.buttons !== 1) return;
     const rect = event.currentTarget.getBoundingClientRect();
     const x = ((event.clientX - rect.left) / rect.width) * 800 - 400 + dragOffset.current.x;
