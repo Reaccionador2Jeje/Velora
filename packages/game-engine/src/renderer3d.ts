@@ -2,8 +2,22 @@ import { lookAt4, model4, multiply4, perspective4, vec3 } from "./math3d";
 import type { GameObject3D, Scene3D } from "./types3d";
 type MeshData={vertices:number[];normals:number[]};
 const cube:MeshData={vertices:[-1,-1,1,1,-1,1,1,1,1,-1,-1,1,1,1,1,-1,1,1, 1,-1,-1,-1,-1,-1,-1,1,-1,1,-1,-1,-1,1,-1,1,1,-1, -1,1,1,1,1,1,1,1,-1,-1,1,1,1,1,-1,-1,1,-1, -1,-1,-1,1,-1,-1,1,-1,1,-1,-1,-1,1,-1,1,-1,-1,1, 1,-1,1,1,-1,-1,1,1,-1,1,-1,1,1,1,-1,1,1,1, -1,-1,-1,-1,-1,1,-1,1,1,-1,-1,-1,-1,1,1,-1,1,-1],normals:[...Array(6)].flatMap((_,i)=>{const n=[[0,0,1],[0,0,-1],[0,1,0],[0,-1,0],[1,0,0],[-1,0,0]][i];return [...n,...n,...n,...n,...n,...n];})};
-const plane:MeshData={vertices:[-1,0,-1,1,0,-1,1,0,1,-1,0,-1,1,0,1,-1,0,1],normals:Array(6).fill([0,1,0]).flat()};
-const pyramid:MeshData={vertices:[0,1,0,-1,-1,1,1,-1,1,0,1,0,1,-1,-1,0,-1,0,0,1,0,1,-1,1,-1,-1,1,0,1,0,-1,-1,-1,1,-1,-1,0,1,0,-1,-1,-1,-1,-1,1],normals:Array(4).fill([0,1,0]).flatMap(n=>[...n,...n,...n])};
+const plane:MeshData={vertices:[-1,0,-1,-1,0,1,1,0,1,-1,0,-1,1,0,1,1,0,-1],normals:Array(6).fill([0,1,0]).flat()};
+const pyramid:MeshData={vertices:[
+ 0,1,0,-1,-1,1,1,-1,1,
+ 0,1,0,1,-1,1,1,-1,-1,
+ 0,1,0,1,-1,-1,-1,-1,-1,
+ 0,1,0,-1,-1,-1,-1,-1,1,
+ -1,-1,-1,1,-1,-1,1,-1,1,
+ -1,-1,-1,1,-1,1,-1,-1,1
+],normals:[
+ 0,.447,.894,0,.447,.894,0,.447,.894,
+ .894,.447,0,.894,.447,0,.894,.447,0,
+ 0,.447,-.894,0,.447,-.894,0,.447,-.894,
+ -.894,.447,0,-.894,.447,0,-.894,.447,0,
+ 0,-1,0,0,-1,0,0,-1,0,
+ 0,-1,0,0,-1,0,0,-1,0
+]};
 const vertexShader=`attribute vec3 aPosition;attribute vec3 aNormal;uniform mat4 uMvp;uniform mat4 uModel;varying vec3 vNormal;void main(){gl_Position=uMvp*vec4(aPosition,1.0);vNormal=mat3(uModel)*aNormal;}`;
 const fragmentShader=`precision mediump float;uniform vec3 uColor;uniform float uAmbient;varying vec3 vNormal;void main(){vec3 n=normalize(vNormal);vec3 light=normalize(vec3(-0.45,0.85,0.55));float diffuse=max(dot(n,light),0.0);float intensity=clamp(uAmbient+diffuse*0.72,0.0,1.0);gl_FragColor=vec4(uColor*intensity,1.0);}`;
 function shader(gl:WebGLRenderingContext,type:number,source:string):WebGLShader{const item=gl.createShader(type);if(!item)throw new Error("WebGL shader allocation failed.");gl.shaderSource(item,source);gl.compileShader(item);if(!gl.getShaderParameter(item,gl.COMPILE_STATUS)){const message=gl.getShaderInfoLog(item)||"Shader compilation failed.";gl.deleteShader(item);throw new Error(message);}return item;}
