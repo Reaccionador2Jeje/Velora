@@ -34,7 +34,9 @@ export default function CreateStudio({ projects, isSignedIn, initialPrompt = '',
     return () => { active = false; };
   }, []);
 
-  useEffect(() => { setSessionId(""); setMessages([]); }, [projectId]);\n\n  useEffect(() => { if (initialPrompt) { setDraft(initialPrompt); onPromptConsumed?.(); } }, [initialPrompt, onPromptConsumed]);
+  useEffect(() => { setSessionId(""); setMessages([]); }, [projectId]);
+
+  useEffect(() => { if (initialPrompt) { setDraft(initialPrompt); onPromptConsumed?.(); } }, [initialPrompt, onPromptConsumed]);
 
   useEffect(() => {
     if (!sessionId) return;
