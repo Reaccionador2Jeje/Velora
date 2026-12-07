@@ -1,0 +1,25 @@
+appId: dev.velora.desktop
+productName: VELORA
+asar: true
+directories:
+  output: release
+files:
+  - apps/desktop/**/*
+  - apps/web/dist/**/*
+  - package.json
+linux:
+  target:
+    - AppImage
+  category: Development
+  artifactName: VELORA-${version}-linux-${arch}.${ext}
+win:
+  target:
+    - nsis
+  artifactName: VELORA-${version}-windows-${arch}.${ext}
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+mac:
+  target:
+    - dmg
+  artifactName: VELORA-${version}-macos-${arch}.${ext}
