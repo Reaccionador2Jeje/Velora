@@ -16,28 +16,27 @@ export async function onRequest(context: {
 
   const incoming = new URL(context.request.url);
   const upstreamUrl = new URL(incoming.pathname + incoming.search, origin);
+  const method = context.request.method.toUpperCase();
   const headers = new Headers(context.request.headers);
-
-  // The Pages runtime may re-stream the incoming body. Forwarding the browser's
-  // original Content-Length can then disagree with the bytes actually streamed.
-  // Let fetch calculate the upstream length from the forwarded stream.
   headers.delete("content-length");
   headers.delete("transfer-encoding");
   headers.delete("host");
 
-  const method = context.request.method.toUpperCase();
   const init: RequestInit = {
     method,
     headers,
     redirect: "manual",
   };
   if (method !== "GET" && method !== "HEAD") {
-    init.body = context.request.body;
+    const body = await context.request.text();
+    if (body.length > 0 && !headers.has("content-type")) {
+      headers.set("content-type", "application/json");
+    }
+    init.body = body;
   }
 
   try {
-    const upstreamRequest = new Request(upstreamUrl, init);
-    return await fetch(upstreamRequest);
+    return await fetch(new Request(upstreamUrl, init));
   } catch (error) {
     console.error("Velora API proxy failed", error);
     return Response.json(
