@@ -92,9 +92,7 @@ export async function registerAgentRoutes(app: FastifyInstance, db: Sql) {
     if (!session) return reply.code(404).send({ error: "ai_session_not_found" });
 
     try {
-      await client.session.prompt({ sessionID: session.opencode_session_id, text: request.body.message.trim() }, {
-        location: { directory: session.workspace_path },
-      });
+      await client.session.prompt({ sessionID: session.opencode_session_id, text: request.body.message.trim() });
       await db.unsafe("UPDATE ai_sessions SET updated_at = now() WHERE id = $1", [session.id]);
       return reply.code(202).send({ accepted: true, status: "queued" });
     } catch (error) {
@@ -119,10 +117,9 @@ export async function registerAgentRoutes(app: FastifyInstance, db: Sql) {
     const session = rows[0];
     if (!session) return reply.code(404).send({ error: "ai_session_not_found" });
     try {
-      const result = await client.session.messages(
-        { sessionID: session.opencode_session_id, limit: "50", order: "asc" },
-        { location: { directory: session.workspace_path } },
-      );
+      const result = await client.session.messages({
+        sessionID: session.opencode_session_id, limit: "50", order: "asc",
+      });
       return { messages: result.data };
     } catch (error) {
       request.log.error({ err: error }, "Could not read OpenCode messages");
