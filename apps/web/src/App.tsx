@@ -5,6 +5,7 @@ import {
   Menu, Plus, Search, Settings2, Sparkles, Users, X, Zap,
 } from "lucide-react";
 import { createProject, filterProjects, starterProjects, type Project } from "./model";
+import CreateStudio from "./CreateStudio";
 
 const STORAGE_KEY = "velora.projects.v1";
 const API_BASE = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? "http://localhost:8787" : "");
@@ -166,6 +167,7 @@ function App() {
   const navItems = [
     { label: "Overview", icon: LayoutDashboard },
     { label: "My projects", icon: FolderKanban },
+    { label: "Create", icon: Sparkles },
     { label: "Discover", icon: Compass },
     { label: "Community", icon: Users },
   ];
@@ -223,6 +225,7 @@ function App() {
         </header>
 
         <div className="content">
+          {activeNav === "Create" ? <CreateStudio projects={projects} isSignedIn={Boolean(authUser)} /> : <>
           <section className="welcome-row">
             <div>
               <div className="eyebrow"><span className="live-dot" /> YOUR CREATIVE SPACE</div>
@@ -269,6 +272,7 @@ function App() {
             ) : <div className="empty-state"><div className="empty-icon"><Search size={22} /></div><h3>No projects found</h3><p>Try another search, or create a new project.</p><button className="secondary-button" onClick={() => { setQuery(""); setModalOpen(true); }}>Create a project</button></div>}
           </section>
 
+          </>}
           <footer className="footer"><span>© 2026 Velora by AtDev</span><span><a href="https://github.com/Reaccionador2Jeje/Velora" target="_blank" rel="noreferrer">Open source</a><span className="footer-sep">·</span><span>Made for people who make things.</span></span></footer>
         </div>
       </main>
