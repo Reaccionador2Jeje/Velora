@@ -9,7 +9,7 @@ export default {
     const method = request.method.toUpperCase();
     const hasBody = !["GET", "HEAD"].includes(method);
     const payload = hasBody
-      ? new Uint8Array(await request.arrayBuffer())
+      ? Buffer.from(await request.arrayBuffer()).toString("utf8")
       : undefined;
 
     // Fastify inject receives a fully buffered payload, not the original
