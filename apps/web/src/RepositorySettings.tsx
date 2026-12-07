@@ -2,13 +2,12 @@ import { useEffect, useState } from "react";
 import { Github, GitBranch, ExternalLink, RefreshCw, Unplug } from "lucide-react";
 
 const API_BASE = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? "http://localhost:8787" : "");
-type Provider = "github" | "gitlab";
+type Provider = "github";
 type Integration = { provider: Provider; username: string; connectedAt: string };
 type Repository = { id: string; name: string; url: string; private: boolean; defaultBranch: string | null; canWrite: boolean; provider: Provider };
 
 const providers: { id: Provider; name: string; description: string }[] = [
   { id: "github", name: "GitHub", description: "Connect personal, organization and collaborator repositories." },
-  { id: "gitlab", name: "GitLab", description: "Connect projects and groups you have permission to access." },
 ];
 
 export default function RepositorySettings({ signedIn }: { signedIn: boolean }) {
@@ -74,7 +73,7 @@ export default function RepositorySettings({ signedIn }: { signedIn: boolean }) 
           {providers.map((provider) => {
             const connection = integrations.find((item) => item.provider === provider.id);
             return <article className="stat-card repository-provider-card" key={provider.id}>
-              <div className="stat-top"><span>{provider.name.toUpperCase()}</span>{provider.id === "github" ? <Github size={20} /> : <GitBranch size={20} />}</div>
+              <div className="stat-top"><span>{provider.name.toUpperCase()}</span><Github size={20} /></div>
               <h2>{provider.name}</h2>
               <p>{provider.description}</p>
               {connection ? <>
