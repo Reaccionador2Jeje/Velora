@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { createProject, filterProjects, starterProjects, type Project } from "./model";
 import CreateStudio from "./CreateStudio";
+import RepositorySettings from "./RepositorySettings";
 
 const STORAGE_KEY = "velora.projects.v1";
 const API_BASE = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? "http://localhost:8787" : "");
@@ -225,7 +226,7 @@ function App() {
             <p>Your next great thing starts with a small step.</p>
             <button onClick={() => setModalOpen(true)}>Create a project <ArrowUpRight size={14} /></button>
           </div>
-          <button className="nav-item muted" onClick={() => setNotice("Settings are coming in a future release.")}><Settings2 size={17} /> <span>Settings</span></button>
+          <button className={`nav-item muted ${activeNav === "Settings" ? "active" : ""}`} onClick={() => setActiveNav("Settings")}><Settings2 size={17} /> <span>Settings</span></button>
           <button className="nav-item muted" onClick={() => setNotice("Help center is coming in a future release.")}><LifeBuoy size={17} /> <span>Help & support</span></button>
           <div className="profile-row">
             <div className="profile-avatar">{authUser ? authUser.displayName.slice(0, 1).toUpperCase() : "?"}</div>
@@ -249,7 +250,7 @@ function App() {
         </header>
 
         <div className="content">
-          {activeNav === "Create" ? <CreateStudio projects={projects} isSignedIn={Boolean(authUser)} /> : <>
+          {activeNav === "Create" ? <CreateStudio projects={projects} isSignedIn={Boolean(authUser)} /> : activeNav === "Settings" ? <RepositorySettings signedIn={Boolean(authUser)} /> : <>
           <section className="welcome-row">
             <div>
               <div className="eyebrow"><span className="live-dot" /> YOUR CREATIVE SPACE</div>
