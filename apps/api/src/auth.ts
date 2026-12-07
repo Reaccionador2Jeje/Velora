@@ -1,29 +1,27 @@
 import { createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
-import type { FastifyInstance } from "fastify";
+import { Buffer } from "node:buffer";
+import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 import type { Sql } from "postgres";
 
 const scrypt = promisify(scryptCallback) as (
-  password: string | Buffer,
-  salt: string | Buffer,
-  keylen: number,
+  password: string | Buffer, salt: string | Buffer, keylen: number,
   options: { N: number; r: number; p: number; maxmem: number },
 ) => Promise<Buffer>;
 
 const COOKIE_NAME = "velora_session";
+const OAUTH_STATE_COOKIE = "velora_oauth_state";
 const SESSION_DAYS = 30;
+const OAUTH_STATE_SECONDS = 600;
 const SCRYPT_N = 16_384;
 const SCRYPT_R = 8;
 const SCRYPT_P = 1;
 const KEY_LENGTH = 64;
 
-type UserRow = {
-  id: string;
-  email: string;
-  display_name: string;
-  password_hash: string;
-  created_at: Date;
-};
+type Provider = "github" | "google";
+type UserRow = { id: string; email: string; display_name: string; password_hash: string; created_at: Date };
+type PublicIdentity = { id: string; email: string; display_name: string };
+type OAuthIdentity = PublicIdentity & { providerId: string };
 
 function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
@@ -60,6 +58,112 @@ function cookieOptions(secure: boolean) {
   };
 }
 
+function stateCookieOptions(secure: boolean) {
+  return { path: "/api/v1/auth/oauth", httpOnly: true, secure, sameSite: "lax" as const, maxAge: OAUTH_STATE_SECONDS };
+}
+
+function configuredProvider(provider: Provider) {
+  const prefix = provider === "github" ? "GITHUB" : "GOOGLE";
+  const clientId = process.env[prefix + "_CLIENT_ID"];
+  const clientSecret = process.env[prefix + "_CLIENT_SECRET"];
+  return clientId && clientSecret ? { clientId, clientSecret } : null;
+}
+
+function publicBaseUrl(request: FastifyRequest) {
+  const configured = process.env.VELORA_PUBLIC_URL || process.env.WEB_ORIGIN?.split(",")[0]?.trim();
+  return (configured || request.protocol + "://" + request.headers.host).replace(/\/$/, "");
+}
+
+function callbackUrl(request: FastifyRequest, provider: Provider) {
+  const base = (process.env.OAUTH_CALLBACK_BASE_URL || publicBaseUrl(request)).replace(/\/$/, "");
+  return base + "/api/v1/auth/oauth/" + provider + "/callback";
+}
+
+function frontendRedirect(request: FastifyRequest, status: string) {
+  return publicBaseUrl(request) + "/?auth=" + encodeURIComponent(status);
+}
+
+async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(url, { ...init, signal: AbortSignal.timeout(12_000) });
+  if (!response.ok) throw new Error("OAuth provider returned HTTP " + response.status);
+  return await response.json() as T;
+}
+
+async function getGithubIdentity(accessToken: string): Promise<OAuthIdentity> {
+  const headers = {
+    authorization: "Bearer " + accessToken,
+    accept: "application/vnd.github+json",
+    "x-github-api-version": "2022-11-28",
+  };
+  const profile = await fetchJson<{ id: number; login: string; name: string | null }>("https://api.github.com/user", { headers });
+  const emails = await fetchJson<{ email: string; primary: boolean; verified: boolean }[]>("https://api.github.com/user/emails", { headers });
+  const email = emails.find((item) => item.primary && item.verified)?.email
+    ?? emails.find((item) => item.verified)?.email;
+  if (!email) throw new Error("github_email_not_verified");
+  return {
+    id: "", providerId: String(profile.id), email: email.toLowerCase(),
+    display_name: (profile.name || profile.login || "GitHub user").trim().slice(0, 48) || "GitHub user",
+  };
+}
+
+async function getGoogleIdentity(accessToken: string): Promise<OAuthIdentity> {
+  const profile = await fetchJson<{ sub: string; email: string; email_verified: boolean; name?: string }>(
+    "https://openidconnect.googleapis.com/v1/userinfo",
+    { headers: { authorization: "Bearer " + accessToken } },
+  );
+  if (!profile.sub || !profile.email || !profile.email_verified) throw new Error("google_email_not_verified");
+  return {
+    id: "", providerId: profile.sub, email: profile.email.toLowerCase(),
+    display_name: (profile.name || profile.email.split("@")[0] || "Google user").trim().slice(0, 48) || "Google user",
+  };
+}
+
+async function exchangeCode(provider: Provider, code: string, request: FastifyRequest) {
+  const config = configuredProvider(provider);
+  if (!config) throw new Error(provider + "_oauth_not_configured");
+  const redirectUri = callbackUrl(request, provider);
+
+  if (provider === "github") {
+    const token = await fetchJson<{ access_token?: string; error?: string }>("https://github.com/login/oauth/access_token", {
+      method: "POST",
+      headers: { accept: "application/json", "content-type": "application/json" },
+      body: JSON.stringify({ client_id: config.clientId, client_secret: config.clientSecret, code, redirect_uri: redirectUri }),
+    });
+    if (!token.access_token) throw new Error(token.error || "github_token_exchange_failed");
+    return getGithubIdentity(token.access_token);
+  }
+
+  const token = await fetchJson<{ access_token?: string; error?: string }>("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      code, client_id: config.clientId, client_secret: config.clientSecret,
+      redirect_uri: redirectUri, grant_type: "authorization_code",
+    }),
+  });
+  if (!token.access_token) throw new Error(token.error || "google_token_exchange_failed");
+  return getGoogleIdentity(token.access_token);
+}
+
+function providerFrom(value: string): Provider | null {
+  return value === "github" || value === "google" ? value : null;
+}
+
+function validState(expected: string | undefined, actual: string | undefined) {
+  if (!expected || !actual) return false;
+  const left = Buffer.from(expected);
+  const right = Buffer.from(actual);
+  return left.length === right.length && timingSafeEqual(left, right);
+}
+
+async function createSession(db: Sql, userId: string, reply: FastifyReply, secureCookies: boolean) {
+  const token = randomBytes(32).toString("base64url");
+  const expiresAt = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000);
+  await db`INSERT INTO user_sessions (user_id, token_hash, expires_at) VALUES (${userId}, ${hashToken(token)}, ${expiresAt})`;
+  await db`DELETE FROM user_sessions WHERE expires_at < now()`;
+  reply.setCookie(COOKIE_NAME, token, cookieOptions(secureCookies));
+}
+
 export async function getAuthenticatedUser(db: Sql, token: string | undefined) {
   if (!token) return null;
   const rows = await db.unsafe(
@@ -70,6 +174,73 @@ export async function getAuthenticatedUser(db: Sql, token: string | undefined) {
 }
 
 export async function registerAuthRoutes(app: FastifyInstance, db: Sql, secureCookies: boolean) {
+  app.get<{ Params: { provider: string } }>("/api/v1/auth/oauth/:provider", {
+    config: { rateLimit: { max: 20, timeWindow: "1 minute" } },
+  }, async (request, reply) => {
+    const provider = providerFrom(request.params.provider);
+    if (!provider) return reply.code(404).send({ error: "oauth_provider_not_supported" });
+    const config = configuredProvider(provider);
+    if (!config) return reply.code(503).send({ error: "oauth_provider_not_configured", provider });
+    const state = randomBytes(32).toString("base64url");
+    reply.setCookie(OAUTH_STATE_COOKIE, state, stateCookieOptions(secureCookies));
+    const url = provider === "github"
+      ? new URL("https://github.com/login/oauth/authorize")
+      : new URL("https://accounts.google.com/o/oauth2/v2/auth");
+    url.searchParams.set("client_id", config.clientId);
+    url.searchParams.set("redirect_uri", callbackUrl(request, provider));
+    url.searchParams.set("response_type", "code");
+    url.searchParams.set("scope", provider === "github" ? "read:user user:email" : "openid email profile");
+    url.searchParams.set("state", state);
+    if (provider === "google") url.searchParams.set("prompt", "select_account");
+    return reply.redirect(url.toString());
+  });
+
+  app.get<{ Params: { provider: string }; Querystring: { code?: string; state?: string; error?: string } }>(
+    "/api/v1/auth/oauth/:provider/callback",
+    async (request, reply) => {
+      const provider = providerFrom(request.params.provider);
+      if (!provider) return reply.code(404).send({ error: "oauth_provider_not_supported" });
+      const state = request.cookies[OAUTH_STATE_COOKIE];
+      reply.clearCookie(OAUTH_STATE_COOKIE, stateCookieOptions(secureCookies));
+      if (!validState(state, request.query.state)) return reply.redirect(frontendRedirect(request, "oauth_state_invalid"));
+      if (request.query.error) return reply.redirect(frontendRedirect(request, "oauth_cancelled"));
+      if (!request.query.code) return reply.redirect(frontendRedirect(request, "oauth_code_missing"));
+
+      try {
+        const identity = await exchangeCode(provider, request.query.code, request);
+        const linked = await db`
+          SELECT u.id, u.email, u.display_name
+          FROM oauth_accounts oa JOIN users u ON u.id = oa.user_id
+          WHERE oa.provider = ${provider} AND oa.provider_user_id = ${identity.providerId}
+          LIMIT 1
+        ` as PublicIdentity[];
+        let user = linked[0];
+
+        if (!user) {
+          const existing = await db`SELECT id FROM users WHERE email_normalized = ${identity.email} LIMIT 1` as { id: string }[];
+          if (existing[0]) return reply.redirect(frontendRedirect(request, "oauth_account_exists"));
+          const placeholderPassword = "oauth$disabled$" + randomBytes(32).toString("hex");
+          const created = await db`
+            INSERT INTO users (email, display_name, password_hash, email_verified_at)
+            VALUES (${identity.email}, ${identity.display_name}, ${placeholderPassword}, now())
+            RETURNING id, email, display_name
+          ` as PublicIdentity[];
+          user = created[0];
+          await db`
+            INSERT INTO oauth_accounts (user_id, provider, provider_user_id, provider_email)
+            VALUES (${user.id}, ${provider}, ${identity.providerId}, ${identity.email})
+          `;
+        }
+
+        await createSession(db, user.id, reply, secureCookies);
+        return reply.redirect(frontendRedirect(request, "success"));
+      } catch (error) {
+        request.log.error({ err: error, provider }, "OAuth sign-in failed");
+        return reply.redirect(frontendRedirect(request, "oauth_failed"));
+      }
+    },
+  );
+
   app.post<{ Body: { email: string; password: string; displayName: string } }>(
     "/api/v1/auth/register",
     {
@@ -108,10 +279,7 @@ export async function registerAuthRoutes(app: FastifyInstance, db: Sql, secureCo
         throw error;
       }
 
-      const token = randomBytes(32).toString("base64url");
-      const expiresAt = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000);
-      await db`INSERT INTO user_sessions (user_id, token_hash, expires_at) VALUES (${users[0].id}, ${hashToken(token)}, ${expiresAt})`;
-      reply.setCookie(COOKIE_NAME, token, cookieOptions(secureCookies));
+      await createSession(db, users[0].id, reply, secureCookies);
       return reply.code(201).send({ user: publicUser(users[0]) });
     },
   );
@@ -139,14 +307,10 @@ export async function registerAuthRoutes(app: FastifyInstance, db: Sql, secureCo
       `;
       const user = users[0];
       if (!user || !(await verifyPassword(user.password_hash, request.body.password))) {
-        return reply.code(401).send({ error: "invalid_credentials", message: "Email or password is incorrect." });
+        return reply.code(401).send({ error: "invalid_credentials", message: "Email or password is incorrect. OAuth-only accounts must use their provider." });
       }
 
-      const token = randomBytes(32).toString("base64url");
-      const expiresAt = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000);
-      await db`INSERT INTO user_sessions (user_id, token_hash, expires_at) VALUES (${user.id}, ${hashToken(token)}, ${expiresAt})`;
-      await db`DELETE FROM user_sessions WHERE expires_at < now()`;
-      reply.setCookie(COOKIE_NAME, token, cookieOptions(secureCookies));
+      await createSession(db, user.id, reply, secureCookies);
       return { user: publicUser(user) };
     },
   );
