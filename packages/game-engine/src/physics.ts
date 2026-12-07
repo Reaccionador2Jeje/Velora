@@ -11,7 +11,7 @@ export function stepPhysics(scene: Scene2D, deltaSeconds: number): void {
    if (surface.id === body.id || !surface.visible || !surface.body.enabled || !surface.body.static) continue;
    const previousBottom = body.transform.position.y - body.body.velocity.y * dt + body.size.y / 2;
    const currentBottom = body.transform.position.y + body.size.y / 2;
-   if (body.body.velocity.y >= 0 && previousBottom <= surface.transform.position.y - surface.size.y / 2 && currentBottom >= surface.transform.position.y - surface.size.y / 2 && intersectsAabb(body, surface)) {
+   if (body.body.velocity.y >= 0 && previousBottom <= surface.transform.position.y - surface.size.y / 2 && currentBottom >= surface.transform.position.y - surface.size.y / 2 && intersectsAabb({ position: body.transform.position, size: body.size }, { position: surface.transform.position, size: surface.size })) {
     body.transform.position.y = surface.transform.position.y - surface.size.y / 2 - body.size.y / 2; body.body.velocity.y = 0;
    }
   }
