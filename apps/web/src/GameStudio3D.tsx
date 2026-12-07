@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Box, Camera, Cuboid, Download, Gamepad2, Layers3, Plus, Rotate3D, Trash2, Zap } from "lucide-react";
 import { createObject3D, createScene3D, serializeScene3D, VeloraRenderer3D, type GameObject3D, type MeshPrimitive, type Scene3D } from "../../../packages/game-engine/src";
 import "./GameStudio3D.css";
@@ -26,7 +26,7 @@ export default function GameStudio3D({ onBack, onOpenCreate }: Props) {
  function update(fn:(object:GameObject3D)=>GameObject3D){if(!selectedId)return;setScene(s=>({...s,objects:s.objects.map(o=>o.id===selectedId?fn(o):o)}));}
  function remove(){if(!selectedId)return;setScene(s=>({...s,objects:s.objects.filter(o=>o.id!==selectedId)}));setSelectedId(null);}
  function exportScene(){const url=URL.createObjectURL(new Blob([serializeScene3D(scene)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="velora-scene-3d.json";a.click();URL.revokeObjectURL(url);setNotice("3D scene exported");}
- function pointerDown(e:React.PointerEvent<HTMLCanvasElement>){drag.current={x:e.clientX,y:e.clientY,active:true};e.currentTarget.setPointerCapture(e.pointerId);}
+ function pointerDown(e:ReactPointerEvent<HTMLCanvasElement>){drag.current={x:e.clientX,y:e.clientY,active:true};e.currentTarget.setPointerCapture(e.pointerId);}
  function pointerMove(e:React.PointerEvent<HTMLCanvasElement>){if(!drag.current.active||!(e.buttons&1))return;const dx=e.clientX-drag.current.x,dy=e.clientY-drag.current.y;drag.current={x:e.clientX,y:e.clientY,active:true};setScene(s=>({...s,camera:{...s.camera,yaw:s.camera.yaw-dx*.008,pitch:Math.max(-1.35,Math.min(1.35,s.camera.pitch+dy*.008))}}));}
  function pointerUp(){drag.current.active=false;}
  return <section className="game3d-studio">
