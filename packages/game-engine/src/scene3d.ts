@@ -1,0 +1,6 @@
+import type { GameObject3D, MeshPrimitive, Scene3D } from "./types3d";
+const id=()=>globalThis.crypto?.randomUUID?.()??("mesh-"+Date.now()+"-"+Math.random().toString(36).slice(2,8));
+export function createObject3D(name="Cube",primitive:MeshPrimitive="cube",x=0,y=0,z=0):GameObject3D{return{id:id(),name,primitive,transform:{position:{x,y,z},rotation:{x:0,y:0,z:0},scale:{x:1,y:1,z:1}},color:{r:.48,g:.42,b:.95},visible:true};}
+export function createScene3D(name="3D Scene"):Scene3D{return{id:id(),name,background:{r:.035,g:.055,b:.095},ambientLight:.32,camera:{target:{x:0,y:0,z:0},yaw:.72,pitch:.48,distance:7,fov:55,near:.1,far:100},objects:[createObject3D("Cube","cube",0,0,0),{...createObject3D("Platform","plane",0,-1,0),transform:{position:{x:0,y:-1,z:0},rotation:{x:0,y:0,z:0},scale:{x:4,y:1,z:4}},color:{r:.12,g:.55,b:.52}}]};}
+export function serializeScene3D(scene:Scene3D):string{return JSON.stringify(scene,null,2);}
+export function parseScene3D(source:string):Scene3D{const value:unknown=JSON.parse(source);if(!value||typeof value!=="object"||!("objects"in value)||!Array.isArray((value as Scene3D).objects)||!("camera"in value))throw new Error("Invalid Velora 3D scene.");return value as Scene3D;}

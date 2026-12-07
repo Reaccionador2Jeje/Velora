@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   ArrowDownRight, ArrowUpRight, Bell, Check, ChevronDown, CircleHelp,
-  Command, Compass, FolderKanban, Grid2X2, LayoutDashboard, LifeBuoy,
+  Command, Compass, FolderKanban, Gamepad2, Grid2X2, LayoutDashboard, LifeBuoy,
   Menu, Plus, Search, Settings2, Sparkles, Users, X, Zap,
 } from "lucide-react";
 import { createProject, filterProjects, starterProjects, type Project } from "./model";
 import CreateStudio from "./CreateStudio";
+import GameStudio from "./GameStudio";
 
 const STORAGE_KEY = "velora.projects.v1";
 const API_BASE = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? "http://localhost:8787" : "");
@@ -36,7 +37,7 @@ function App() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [notice, setNotice] = useState("");
-  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);\n  const [createPrompt, setCreatePrompt] = useState("");
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
   const [authEmail, setAuthEmail] = useState("");
@@ -168,6 +169,7 @@ function App() {
     { label: "Overview", icon: LayoutDashboard },
     { label: "My projects", icon: FolderKanban },
     { label: "Create", icon: Sparkles },
+    { label: "Game Engine", icon: Gamepad2 },
     { label: "Discover", icon: Compass },
     { label: "Community", icon: Users },
   ];
@@ -225,7 +227,7 @@ function App() {
         </header>
 
         <div className="content">
-          {activeNav === "Create" ? <CreateStudio projects={projects} isSignedIn={Boolean(authUser)} /> : <>
+          {activeNav === "Create" ? <CreateStudio projects={projects} isSignedIn={Boolean(authUser)} initialPrompt={createPrompt} onPromptConsumed={() => setCreatePrompt("")} /> : activeNav === "Game Engine" ? <GameStudio onOpenCreate={(prompt) => { setCreatePrompt(prompt); setActiveNav("Create"); }} /> : <>
           <section className="welcome-row">
             <div>
               <div className="eyebrow"><span className="live-dot" /> YOUR CREATIVE SPACE</div>
