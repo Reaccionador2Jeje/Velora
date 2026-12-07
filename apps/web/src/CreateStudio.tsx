@@ -3,7 +3,7 @@ import { Bot, Code2, LoaderCircle, Plus, Send, Sparkles, TerminalSquare } from "
 import type { Project } from "./model";
 
 const API_BASE = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? "http://localhost:8787" : "");
-type Props = { projects: Project[]; isSignedIn: boolean };
+type Props = { projects: Project[]; isSignedIn: boolean; initialPrompt?: string; onPromptConsumed?: () => void };
 type StudioMessage = { id: string; type: string; text?: string; content?: unknown[] };
 
 function messageText(message: StudioMessage): string {
@@ -16,7 +16,7 @@ function messageText(message: StudioMessage): string {
     .join("\n");
 }
 
-export default function CreateStudio({ projects, isSignedIn }: Props) {
+export default function CreateStudio({ projects, isSignedIn, initialPrompt = '', onPromptConsumed }: Props) {
   const [projectId, setProjectId] = useState(projects[0]?.id ?? "");
   const [sessionId, setSessionId] = useState("");
   const [messages, setMessages] = useState<StudioMessage[]>([]);
@@ -34,7 +34,7 @@ export default function CreateStudio({ projects, isSignedIn }: Props) {
     return () => { active = false; };
   }, []);
 
-  useEffect(() => { setSessionId(""); setMessages([]); }, [projectId]);
+  useEffect(() => { setSessionId(""); setMessages([]); }, [projectId]);\n\n  useEffect(() => { if (initialPrompt) { setDraft(initialPrompt); onPromptConsumed?.(); } }, [initialPrompt, onPromptConsumed]);
 
   useEffect(() => {
     if (!sessionId) return;
