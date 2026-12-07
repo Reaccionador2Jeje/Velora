@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "VELORA",
+  "short_name": "VELORA",
+  "description": "Create. Collaborate. Grow.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#101014",
+  "theme_color": "#101014",
+  "icons": [
+    {
+      "src": "/velora-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
