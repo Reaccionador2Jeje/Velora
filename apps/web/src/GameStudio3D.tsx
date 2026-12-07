@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react";
 import { Box, Camera, Cuboid, Download, Gamepad2, Layers3, Plus, Rotate3D, Trash2, Zap } from "lucide-react";
 import { createObject3D, createScene3D, serializeScene3D, VeloraRenderer3D, type GameObject3D, type MeshPrimitive, type Scene3D } from "../../../packages/game-engine/src";
 import "./GameStudio3D.css";
@@ -29,7 +29,7 @@ export default function GameStudio3D({ onBack, onOpenCreate }: Props) {
  function pointerDown(e:ReactPointerEvent<HTMLCanvasElement>){drag.current={x:e.clientX,y:e.clientY,active:true};e.currentTarget.setPointerCapture(e.pointerId);}
  function pointerMove(e:React.PointerEvent<HTMLCanvasElement>){if(!drag.current.active||!(e.buttons&1))return;const dx=e.clientX-drag.current.x,dy=e.clientY-drag.current.y;drag.current={x:e.clientX,y:e.clientY,active:true};setScene(s=>({...s,camera:{...s.camera,yaw:s.camera.yaw-dx*.008,pitch:Math.max(-1.35,Math.min(1.35,s.camera.pitch+dy*.008))}}));}
  function pointerUp(){drag.current.active=false;}
- function wheelZoom(e:React.WheelEvent<HTMLCanvasElement>){e.preventDefault();setScene(s=>({...s,camera:{...s.camera,distance:Math.max(2,Math.min(20,s.camera.distance+e.deltaY*.01))}}));}
+ function wheelZoom(e:ReactWheelEvent<HTMLCanvasElement>){e.preventDefault();setScene(s=>({...s,camera:{...s.camera,distance:Math.max(2,Math.min(20,s.camera.distance+e.deltaY*.01))}}));}
  return <section className="game3d-studio">
   <header className="game3d-header"><div className="game3d-brand"><span><Gamepad2 size={19}/></span><div><strong>VELORA Game Engine</strong><small>3D Workspace · WebGL backend</small></div></div><div className="game3d-actions"><button onClick={onBack}>← 2D Editor</button><button onClick={exportScene}><Download size={14}/> Export 3D scene</button><button className="game3d-primary" onClick={()=>onOpenCreate("Continue this 3D game project in VELORA Create / OpenCode. Current 3D scene JSON:\n"+serializeScene3D(scene))}><Zap size={14}/> Open VELORA Create</button></div></header>
   <div className="game3d-toolbar"><span><Rotate3D size={15}/> PERSPECTIVE VIEW</span><span className="game3d-hint"><Camera size={14}/> Drag to orbit · Scroll to zoom</span><span className="game3d-status"><i/> WEBGL ACTIVE</span></div>
