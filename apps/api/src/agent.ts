@@ -117,10 +117,17 @@ export async function registerAgentRoutes(app: FastifyInstance, db: Sql) {
     const session = rows[0];
     if (!session) return reply.code(404).send({ error: "ai_session_not_found" });
     try {
-      const result = await client.session.message.list({
-        sessionID: session.opencode_session_id, limit: "50", order: "asc",
+      const baseUrl = process.env.OPENCODE_SERVER_URL;
+      const password = process.env.OPENCODE_PASSWORD;
+      if (!baseUrl || !password) return reply.code(503).send({ error: "ai_runtime_not_configured" });
+      const endpoint = new URL("/api/session/" + encodeURIComponent(session.opencode_session_id) + "/message?limit=50&order=asc", baseUrl);
+      const response = await fetch(endpoint, {
+        headers: { authorization: "Basic " + Buffer.from("opencode:" + password).toString("base64") },
+        signal: AbortSignal.timeout(15_000),
       });
-      return { messages: result.data };
+      if (!response.ok) throw new Error("OpenCode returned HTTP " + response.status);
+      const result = await response.json() as { data?: unknown[] };
+      return { messages: result.data ?? [] };
     } catch (error) {
       request.log.error({ err: error }, "Could not read OpenCode messages");
       return reply.code(502).send({ error: "ai_messages_failed" });
