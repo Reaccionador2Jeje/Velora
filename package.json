@@ -19,5 +19,8 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "cli": "npm run build --workspace @velora/cli",
     "cli:dev": "npm run typecheck --workspace @velora/cli"
+  },
+  "dependencies": {
+    "firebase": "^13.4.0"
   }
 }
