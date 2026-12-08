@@ -14,7 +14,7 @@ const templates: Template[] = [
 
 type WorkspacePagesProps = {
   projects: Project[];
-  onCreate: (name: string, description: string) => void;
+  onCreate: () => void;
   onStatus: (project: Project) => void;
   onDelete: (project: Project) => void;
 };
@@ -27,7 +27,7 @@ export function ProjectsPage({ projects, onCreate, onStatus, onDelete }: Workspa
     (project.name + " " + project.description).toLowerCase().includes(query.trim().toLowerCase())
   ), [projects, query, status]);
   return <section className="workspace-page">
-    <div className="workspace-page-heading"><div><div className="eyebrow"><FolderKanban size={13}/> YOUR WORKSPACE</div><h1>My projects</h1><p>All your ideas, organized in one place.</p></div><button className="primary-button" onClick={() => onCreate("Untitled project", "A new project space.")}><Plus size={16}/> New project</button></div>
+    <div className="workspace-page-heading"><div><div className="eyebrow"><FolderKanban size={13}/> YOUR WORKSPACE</div><h1>My projects</h1><p>All your ideas, organized in one place.</p></div><button className="primary-button" onClick={onCreate}><Plus size={16}/> New project</button></div>
     <div className="workspace-toolbar"><label className="workspace-search"><Search size={15}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search your projects"/></label><label className="workspace-filter"><Filter size={14}/><select value={status} onChange={e=>setStatus(e.target.value as typeof status)}><option>All</option><option>Planning</option><option>In progress</option><option>Completed</option></select></label></div>
     {filtered.length ? <div className="project-grid">{filtered.map(project=><article className="project-card" key={project.id}><div className={"project-cover cover-"+project.color}><div className="cover-shape shape-one"/><div className="cover-shape shape-two"/><span className="cover-symbol">{project.name.slice(0,1).toUpperCase()}</span></div><div className="project-card-body"><div className="project-meta"><span className={"status-dot status-"+project.status.toLowerCase().replace(" ","-")}/>{project.status}<span className="meta-time">{project.updatedAt}</span></div><h3>{project.name}</h3><p>{project.description}</p><div className="project-card-footer"><button className="project-action" onClick={()=>onStatus(project)}>Change status</button><button className="project-delete" aria-label={"Delete "+project.name} onClick={()=>onDelete(project)}><Trash2 size={14}/></button></div></div></article>)}</div> : <div className="empty-state"><div className="empty-icon"><FolderKanban size={22}/></div><h3>No projects here yet</h3><p>Create a project or change your search filters.</p></div>}
   </section>;
