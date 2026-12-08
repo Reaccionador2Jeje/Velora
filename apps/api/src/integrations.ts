@@ -29,10 +29,11 @@ function callbackUrl(request: FastifyRequest, provider: Provider) {
 }
 
 function encryptionKey(): Buffer {
+  const configured = process.env.INTEGRATION_TOKEN_ENCRYPTION_KEY;
+  if (configured && /^[a-f0-9]{64}$/i.test(configured)) return Buffer.from(configured, "hex");
+  // Local development fallback; production runtime creates and persists this key automatically.
   const databaseUrl = process.env.DATABASE_URL;
-  if (!databaseUrl) throw new Error("DATABASE_URL is required to protect connected provider tokens.");
-  // Derive a stable, service-specific key from the already-required database credential.
-  // This removes a separately managed encryption secret without storing plaintext tokens.
+  if (!databaseUrl) throw new Error("Velora could not initialize its integration encryption key.");
   return Buffer.from(hkdfSync("sha256", databaseUrl, "velora-integrations-v1", "connected-provider-tokens", 32));
 }
 
