@@ -51,8 +51,8 @@ From the repository root:
 
 ```bash
 npm install
-npm run typecheck --workspace @velora/cli
-npm run build --workspace @velora/cli
+npm run typecheck --workspace velora-atdev-cli
+npm run build --workspace velora-atdev-cli
 node apps/cli/dist/index.js help
 ```
 
