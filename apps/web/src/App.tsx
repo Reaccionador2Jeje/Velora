@@ -9,6 +9,8 @@ import {
 import { createProject, filterProjects, starterProjects, type Project } from "./model";
 import CreateStudio from "./CreateStudio";
 import RepositorySettings from "./RepositorySettings";
+import Community from "./Community";
+import { DiscoverPage, ProjectsPage } from "./WorkspacePages";
 
 const STORAGE_KEY = "velora.projects.v1";
 const API_BASE = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? "http://localhost:8787" : "");
@@ -226,6 +228,45 @@ function App() {
     window.setTimeout(() => setNotice(""), 3200);
   }
 
+  async function createProjectDirect(projectName: string, projectDescription: string) {
+    if (!projectName.trim()) return;
+    if (authUser) {
+      try {
+        const response = await fetch(`${API_BASE}/api/v1/projects`, {
+          method: "POST", credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: projectName, description: projectDescription }),
+        });
+        const payload = await response.json() as { project?: Project; message?: string };
+        if (!response.ok || !payload.project) throw new Error(payload.message ?? "Could not create this project.");
+        setProjects(current => [payload.project!, ...current]);
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : "Could not create this project.");
+        return;
+      }
+    } else {
+      setProjects(current => [createProject(projectName, projectDescription), ...current]);
+    }
+    setNotice(authUser ? "Project created in your Velora account." : "Project created on this device. Sign in to sync it.");
+    window.setTimeout(() => setNotice(""), 3200);
+  }
+
+  async function deleteProject(project: Project) {
+    if (!window.confirm(`Delete "${project.name}"? This cannot be undone.`)) return;
+    if (authUser) {
+      try {
+        const response = await fetch(`${API_BASE}/api/v1/projects/${project.id}`, { method: "DELETE", credentials: "include" });
+        if (!response.ok) throw new Error("Could not delete this project.");
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : "Could not delete this project.");
+        return;
+      }
+    }
+    setProjects(current => current.filter(item => item.id !== project.id));
+    setNotice("Project deleted.");
+    window.setTimeout(() => setNotice(""), 3200);
+  }
+
   async function updateProjectStatus(project: Project) {
     const status = project.status === "Completed" ? "Planning" : "Completed";
     if (authUser) {
@@ -312,7 +353,7 @@ function App() {
         </header>
 
         <div className="content">
-          {activeNav === "Create" ? <CreateStudio projects={projects} isSignedIn={Boolean(authUser)} /> : activeNav === "Settings" ? <RepositorySettings signedIn={Boolean(authUser)} /> : <>
+          {activeNav === "Create" ? <CreateStudio projects={projects} isSignedIn={Boolean(authUser)} /> : activeNav === "Settings" ? <RepositorySettings signedIn={Boolean(authUser)} /> : activeNav === "My projects" ? <ProjectsPage projects={projects} onCreate={(projectName, projectDescription) => { void createProjectDirect(projectName, projectDescription); }} onStatus={(project) => { void updateProjectStatus(project); }} onDelete={(project) => { void deleteProject(project); }} /> : activeNav === "Discover" ? <DiscoverPage onUseTemplate={(projectName, projectDescription, prompt) => { void createProjectDirect(projectName, projectDescription); setActiveNav("Create"); setNotice("Project created. Start Create and give OpenCode this brief: " + prompt); }} /> : activeNav === "Community" ? <Community isSignedIn={Boolean(authUser)} /> : <>
           <section className="welcome-row">
             <div>
               <div className="eyebrow"><span className="live-dot" /> YOUR CREATIVE SPACE</div>
