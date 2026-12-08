@@ -99,6 +99,31 @@ Cloudflare Pages has the non-secret `VELORA_API_ORIGIN` variable configured for 
 
 Project queries are always scoped to the authenticated account.
 
+## Velora CLI
+
+The first CLI release can authenticate with an existing Velora account, list account-owned cloud project records, inspect repositories from the connected GitHub account, and clone a selected GitHub repository.
+
+Build it from the repository root:
+
+```bash
+npm install
+npm run cli
+```
+
+For local development, use `npm run cli:dev` to type-check the CLI. After building, run it with `node apps/cli/dist/index.js help`, or install/link the workspace package to use the `velora` command.
+
+Commands:
+
+- `velora login` — sign in and save a restricted local session file under `~/.config/velora/`.
+- `velora projects` — list cloud project records in the signed-in account.
+- `velora repos` — list repositories available through the connected GitHub integration.
+- `velora clone owner/repository` — clone a repository available to that connected GitHub account.
+- `velora whoami` and `velora logout` — inspect or remove the local CLI session.
+
+Private Git repositories require a local Git credential helper (such as Git Credential Manager or `gh auth`). Velora does not return stored GitHub provider tokens to the CLI. Account project records currently contain project metadata; cloning source code is performed from connected GitHub repositories.
+
+The CLI uses the existing Velora API and current Neon-backed account service. Firebase configuration is a separate infrastructure migration and is not silently assumed or enabled by this CLI release.
+
 ## Authentication API
 
 - `POST /api/v1/auth/register` — create an account (email, displayName, password).
