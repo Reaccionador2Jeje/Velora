@@ -1,4 +1,4 @@
-import { createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
+import { createCipheriv, createHash, hkdfSync, randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { Buffer } from "node:buffer";
 import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
@@ -11,6 +11,7 @@ const scrypt = promisify(scryptCallback) as (
 
 const COOKIE_NAME = "velora_session";
 const OAUTH_STATE_COOKIE = "velora_oauth_state";
+const OAUTH_INTENT_COOKIE = "velora_oauth_intent";
 const SESSION_DAYS = 30;
 const OAUTH_STATE_SECONDS = 600;
 const SCRYPT_N = 16_384;
@@ -21,10 +22,20 @@ const KEY_LENGTH = 64;
 type Provider = "github" | "google";
 type UserRow = { id: string; email: string; display_name: string; password_hash: string; created_at: Date };
 type PublicIdentity = { id: string; email: string; display_name: string };
-type OAuthIdentity = PublicIdentity & { providerId: string };
+type OAuthIdentity = PublicIdentity & { providerId: string; username?: string };
 
 function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
+}
+
+function encryptIntegrationToken(token: string): string {
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl) throw new Error("DATABASE_URL is required to protect connected provider tokens.");
+  const key = Buffer.from(hkdfSync("sha256", databaseUrl, "velora-integrations-v1", "connected-provider-tokens", 32));
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", key, iv);
+  const encrypted = Buffer.concat([cipher.update(token, "utf8"), cipher.final()]);
+  return [iv, cipher.getAuthTag(), encrypted].map((part) => part.toString("base64url")).join(".");
 }
 
 async function hashPassword(password: string): Promise<string> {
@@ -102,7 +113,7 @@ async function getGithubIdentity(accessToken: string): Promise<OAuthIdentity> {
   if (!email) throw new Error("github_email_not_verified");
   return {
     id: "", providerId: String(profile.id), email: email.toLowerCase(),
-    display_name: (profile.name || profile.login || "GitHub user").trim().slice(0, 48) || "GitHub user",
+    display_name: (profile.name || profile.login || "GitHub user").trim().slice(0, 48) || "GitHub user", username: profile.login,
   };
 }
 
@@ -130,7 +141,7 @@ async function exchangeCode(provider: Provider, code: string, request: FastifyRe
       body: JSON.stringify({ client_id: config.clientId, client_secret: config.clientSecret, code, redirect_uri: redirectUri }),
     });
     if (!token.access_token) throw new Error(token.error || "github_token_exchange_failed");
-    return getGithubIdentity(token.access_token);
+    return { identity: await getGithubIdentity(token.access_token), accessToken: token.access_token };
   }
 
   const token = await fetchJson<{ access_token?: string; error?: string }>("https://oauth2.googleapis.com/token", {
@@ -142,7 +153,7 @@ async function exchangeCode(provider: Provider, code: string, request: FastifyRe
     }),
   });
   if (!token.access_token) throw new Error(token.error || "google_token_exchange_failed");
-  return getGoogleIdentity(token.access_token);
+  return { identity: await getGoogleIdentity(token.access_token), accessToken: token.access_token };
 }
 
 function providerFrom(value: string): Provider | null {
@@ -202,13 +213,47 @@ export async function registerAuthRoutes(app: FastifyInstance, db: Sql, secureCo
       const provider = providerFrom(request.params.provider);
       if (!provider) return reply.code(404).send({ error: "oauth_provider_not_supported" });
       const state = request.cookies[OAUTH_STATE_COOKIE];
+      const integrationIntent = request.cookies[OAUTH_INTENT_COOKIE] === "integration" && provider === "github";
       reply.clearCookie(OAUTH_STATE_COOKIE, stateCookieOptions(secureCookies));
-      if (!validState(state, request.query.state)) return reply.redirect(frontendRedirect(request, "oauth_state_invalid"));
-      if (request.query.error) return reply.redirect(frontendRedirect(request, "oauth_cancelled"));
-      if (!request.query.code) return reply.redirect(frontendRedirect(request, "oauth_code_missing"));
+      reply.clearCookie(OAUTH_INTENT_COOKIE, stateCookieOptions(secureCookies));
+      if (!validState(state, request.query.state)) {
+        return integrationIntent
+          ? reply.redirect(publicBaseUrl(request) + "/?integration=authorization_failed")
+          : reply.redirect(frontendRedirect(request, "oauth_state_invalid"));
+      }
+      if (request.query.error) {
+        return integrationIntent
+          ? reply.redirect(publicBaseUrl(request) + "/?integration=authorization_failed")
+          : reply.redirect(frontendRedirect(request, "oauth_cancelled"));
+      }
+      if (!request.query.code) {
+        return integrationIntent
+          ? reply.redirect(publicBaseUrl(request) + "/?integration=authorization_failed")
+          : reply.redirect(frontendRedirect(request, "oauth_code_missing"));
+      }
 
       try {
-        const identity = await exchangeCode(provider, request.query.code, request);
+        if (integrationIntent) {
+          const currentUser = await getAuthenticatedUser(db, request.cookies[COOKIE_NAME]);
+          if (!currentUser) return reply.redirect(publicBaseUrl(request) + "/?integration=sign_in_required");
+          const result = await exchangeCode(provider, request.query.code, request);
+          const identity = result.identity;
+          if (!("accessToken" in result) || !result.accessToken) throw new Error("github_token_missing");
+          await db`
+            INSERT INTO connected_repositories (user_id, provider, provider_user_id, username, access_token_encrypted)
+            VALUES (${currentUser.id}, 'github', ${identity.providerId}, ${identity.username || identity.display_name}, ${encryptIntegrationToken(result.accessToken)})
+            ON CONFLICT (user_id, provider) DO UPDATE SET
+              provider_user_id = EXCLUDED.provider_user_id,
+              username = EXCLUDED.username,
+              access_token_encrypted = EXCLUDED.access_token_encrypted,
+              connected_at = now(),
+              updated_at = now()
+          `;
+          return reply.redirect(publicBaseUrl(request) + "/?integration=connected");
+        }
+
+        const result = await exchangeCode(provider, request.query.code, request);
+        const identity = result.identity;
         const linked = await db`
           SELECT u.id, u.email, u.display_name
           FROM oauth_accounts oa JOIN users u ON u.id = oa.user_id
