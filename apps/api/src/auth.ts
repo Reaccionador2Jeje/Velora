@@ -65,7 +65,7 @@ function stateCookieOptions(secure: boolean) {
 }
 
 function configuredProvider(provider: Provider) {
-  const prefix = provider === "github" ? "GITHUB" : "GOOGLE";
+  const prefix = provider === "github" ? "VELORA_GITHUB" : "GOOGLE";
   const clientId = process.env[prefix + "_CLIENT_ID"];
   const clientSecret = process.env[prefix + "_CLIENT_SECRET"];
   return clientId && clientSecret ? { clientId, clientSecret } : null;
