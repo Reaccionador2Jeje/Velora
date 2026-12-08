@@ -106,7 +106,7 @@ export default function CreateStudio({ projects, isSignedIn }: Props) {
             {projects.length ? projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>) : <option value="">No hay proyectos</option>}
           </select>
           <div className="studio-conversation">
-            {messages.length ? messages.map((message) => {
+            {messages.length ? messages.map((message, index) => {
               const text = messageText(message);
               if (!text) return null;
               return <article className={"studio-message " + (message.type === "user" ? "from-user" : "from-agent")} key={message.id}>
