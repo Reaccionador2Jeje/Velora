@@ -26,12 +26,12 @@ jobs:
         run: npm ci
 
       - name: Type-check CLI
-        run: npm run typecheck --workspace @velora/cli
+        run: npm run typecheck --workspace velora-atdev-cli
 
       - name: Build CLI
-        run: npm run build --workspace @velora/cli
+        run: npm run build --workspace velora-atdev-cli
 
       - name: Publish package
-        run: npm publish --workspace @velora/cli --access public
+        run: npm publish --workspace velora-atdev-cli --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
