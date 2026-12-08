@@ -3,7 +3,7 @@ import { Bot, Code2, LoaderCircle, Plus, Send, Sparkles, TerminalSquare } from "
 import type { Project } from "./model";
 
 const API_BASE = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? "http://localhost:8787" : "");
-type Props = { projects: Project[]; isSignedIn: boolean };
+type Props = { projects: Project[]; isSignedIn: boolean; initialPrompt?: string };
 type StudioMessage = { id: string; type: string; text?: string; content?: unknown[] };
 
 function messageText(message: StudioMessage): string {
@@ -16,7 +16,7 @@ function messageText(message: StudioMessage): string {
     .join("\n");
 }
 
-export default function CreateStudio({ projects, isSignedIn }: Props) {
+export default function CreateStudio({ projects, isSignedIn, initialPrompt = "" }: Props) {
   const [projectId, setProjectId] = useState(projects[0]?.id ?? "");
   const [sessionId, setSessionId] = useState("");
   const [messages, setMessages] = useState<StudioMessage[]>([]);
@@ -35,6 +35,8 @@ export default function CreateStudio({ projects, isSignedIn }: Props) {
   }, []);
 
   useEffect(() => { setSessionId(""); setMessages([]); }, [projectId]);
+
+  useEffect(() => { if (initialPrompt) setDraft(initialPrompt); }, [initialPrompt]);
 
   useEffect(() => {
     if (!sessionId) return;
