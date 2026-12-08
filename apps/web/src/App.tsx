@@ -301,6 +301,10 @@ function App() {
           <button className="icon-button mobile-menu" aria-label="Open navigation" onClick={() => setMobileNavOpen(true)}><Menu size={19} /></button>
           <div className="breadcrumbs"><span>Workspace</span><span className="crumb-slash">/</span><strong>{activeNav}</strong></div>
           <div className="topbar-actions">
+            {!authUser && <>
+              <button className="secondary-button top-auth-button" onClick={() => { setAuthMode("login"); setAuthError(""); setAuthModalOpen(true); }}>Sign in</button>
+              <button className="primary-button top-auth-button" onClick={() => { setAuthMode("register"); setAuthError(""); setAuthModalOpen(true); }}>Create account</button>
+            </>}
             <label className="global-search"><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search projects..." /><kbd><Command size={10} /> K</kbd></label>
             <button className="icon-button notification-button" aria-label="Notifications" onClick={() => setNotice("You're all caught up.")}><Bell size={18} /><i /></button>
             <button className="top-avatar account-top-button" aria-label="Account" onClick={() => { setAuthMode("login"); setAuthModalOpen(true); }}>{authUser ? authUser.displayName.slice(0, 1).toUpperCase() : "?"}</button>
