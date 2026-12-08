@@ -7,6 +7,7 @@ import { registerAuthRoutes } from "./auth.js";
 import { registerProjectRoutes } from "./projects.js";
 import { registerAgentRoutes } from "./agent.js";
 import { registerIntegrationRoutes } from "./integrations.js";
+import { registerCommunityRoutes } from "./community.js";
 
 export async function createApp() {
   const app = Fastify({ logger: true, bodyLimit: 16_384 });
@@ -49,6 +50,7 @@ export async function createApp() {
   await registerIntegrationRoutes(app, db, secureCookies);
   await registerProjectRoutes(app, db);
   await registerAgentRoutes(app, db);
+  await registerCommunityRoutes(app, db);
 
   app.setNotFoundHandler(async (_request, reply) =>
     reply.code(404).send({
