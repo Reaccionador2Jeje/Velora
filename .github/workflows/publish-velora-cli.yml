@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write
 
 jobs:
   publish:
@@ -19,7 +20,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           registry-url: https://registry.npmjs.org
 
       - name: Install dependencies
@@ -31,7 +32,5 @@ jobs:
       - name: Build CLI
         run: npm run build --workspace velora-atdev-cli
 
-      - name: Publish package
-        run: npm publish --workspace velora-atdev-cli --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Publish package with npm Trusted Publishing
+        run: npm publish --workspace velora-atdev-cli --access public --provenance
