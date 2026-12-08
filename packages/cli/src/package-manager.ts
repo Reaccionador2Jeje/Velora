@@ -1,0 +1,11 @@
+import{spawnSync}from"node:child_process";import{readFile}from"node:fs/promises";import path from"node:path";import{findRoot}from"./scripts.js";
+function npm(args:string[],cwd:string):number{const executable=process.env.npm_execpath;const result=spawnSync(executable?process.execPath:"npm",executable?[executable,...args]:args,{cwd,stdio:"inherit",env:process.env,shell:false});if(result.error)throw result.error;return result.status??1;}
+function validPackage(value:string):boolean{return /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*(?:@(?:[a-zA-Z0-9][a-zA-Z0-9._-]*|\^[0-9][^\s]*))?$/.test(value)&&!value.startsWith("-");}
+export async function packageCommand(args:string[]):Promise<number>{const[action,...rest]=args;const root=await findRoot();switch(action){
+case"install":return npm(["install",...rest],root);
+case"add":{const dev=rest[0]==="--dev"||rest[0]==="-D";const names=dev?rest.slice(1):rest;if(!names.length||names.some(n=>!validPackage(n))){console.error("Usage: velora pkg add [--dev] <package> [...packages]");return 2;}return npm(["install",dev?"--save-dev":"--save",...names],root);}
+case"remove":if(!rest.length||rest.some(n=>!validPackage(n))){console.error("Usage: velora pkg remove <package> [...packages]");return 2;}return npm(["uninstall",...rest],root);
+case"update":if(rest.some(n=>!validPackage(n))){console.error("Invalid package name.");return 2;}return npm(["update",...rest],root);
+case"list":{const pkg=JSON.parse(await readFile(path.join(root,"package.json"),"utf8")) as {dependencies?:Record<string,string>;devDependencies?:Record<string,string>;optionalDependencies?:Record<string,string>};const groups=[["Dependencies",pkg.dependencies],["Development",pkg.devDependencies],["Optional",pkg.optionalDependencies]] as const;let count=0;for(const[label,items]of groups){if(!items||!Object.keys(items).length)continue;console.log(label+":");for(const[name,version]of Object.entries(items)){console.log("  "+name.padEnd(30)+version);count++;}}if(!count)console.log("No direct dependencies declared.");return 0;}
+case"audit":return npm(["audit",...rest],root);
+default:console.error("Usage: velora pkg <install|add|remove|update|list|audit>");return 2;}}
