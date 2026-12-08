@@ -57,3 +57,50 @@ The built-in SDK catalog includes TypeScript, Vite, React, React DOM, Express, F
 Put trusted .mjs files in .velora/plugins/. Export a default object with activate({ root, registerCommand }); register commands with registerCommand(name, description, handler). Plugins are executable code, so only load plugins you trust.
 
 Node.js 22+. Linux, macOS and Windows.
+
+## Build system
+
+```bash
+velora build
+velora build --list
+velora build --target web
+velora build --target mobile
+```
+
+Optional `.velora/build.json`:
+
+```json
+{
+  "targets": {
+    "web": { "script": "build:web", "description": "Web production bundle" },
+    "mobile": { "script": "build:mobile", "description": "Mobile package" },
+    "desktop": { "script": "build:desktop", "description": "Desktop package" }
+  }
+}
+```
+
+Each target maps to a script in the project's package.json; Velora reports and returns the actual script exit code.
+
+## Deployment adapters
+
+```bash
+velora deploy providers
+velora deploy
+velora deploy vercel
+velora deploy cloudflare
+velora deploy railway
+```
+
+Configure `.velora/deploy.json` with a provider and an npm script. For example, provider `vercel` defaults to the `deploy:vercel` script. The CLI delegates to that project-owned script rather than embedding provider credentials or pretending a deployment succeeded. Store credentials in environment variables or your provider's secure secret manager.
+
+## Cloud project status
+
+```bash
+velora cloud status
+```
+
+This reports local project/deployment configuration only; it does not claim to verify remote connectivity.
+
+## Mobile and desktop SDKs
+
+The SDK catalog includes Capacitor (mobile), Electron (desktop), and Tauri (desktop/mobile) alongside web, backend, testing and game SDKs. Install with `velora sdk add capacitor`, `velora sdk add electron`, or `velora sdk add tauri-api`.
