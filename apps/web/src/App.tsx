@@ -38,6 +38,7 @@ function App() {
   const [modalOpen, setModalOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [activeNav, setActiveNav] = useState("Overview");
+  const [createPrompt, setCreatePrompt] = useState("");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [notice, setNotice] = useState("");
@@ -353,7 +354,7 @@ function App() {
         </header>
 
         <div className="content">
-          {activeNav === "Create" ? <CreateStudio projects={projects} isSignedIn={Boolean(authUser)} /> : activeNav === "Settings" ? <RepositorySettings signedIn={Boolean(authUser)} /> : activeNav === "My projects" ? <ProjectsPage projects={projects} onCreate={(projectName, projectDescription) => { void createProjectDirect(projectName, projectDescription); }} onStatus={(project) => { void updateProjectStatus(project); }} onDelete={(project) => { void deleteProject(project); }} /> : activeNav === "Discover" ? <DiscoverPage onUseTemplate={(projectName, projectDescription, prompt) => { void createProjectDirect(projectName, projectDescription); setActiveNav("Create"); setNotice("Project created. Start Create and give OpenCode this brief: " + prompt); }} /> : activeNav === "Community" ? <Community isSignedIn={Boolean(authUser)} /> : <>
+          {activeNav === "Create" ? <CreateStudio projects={projects} isSignedIn={Boolean(authUser)} initialPrompt={createPrompt} /> : activeNav === "Settings" ? <RepositorySettings signedIn={Boolean(authUser)} /> : activeNav === "My projects" ? <ProjectsPage projects={projects} onCreate={() => setModalOpen(true)} onStatus={(project) => { void updateProjectStatus(project); }} onDelete={(project) => { void deleteProject(project); }} /> : activeNav === "Discover" ? <DiscoverPage onUseTemplate={(projectName, projectDescription, prompt) => { void createProjectDirect(projectName, projectDescription); setCreatePrompt(prompt); setActiveNav("Create"); setNotice("Template added to Create. Review the brief and send it to OpenCode."); }} /> : activeNav === "Community" ? <Community isSignedIn={Boolean(authUser)} /> : <>
           <section className="welcome-row">
             <div>
               <div className="eyebrow"><span className="live-dot" /> YOUR CREATIVE SPACE</div>
