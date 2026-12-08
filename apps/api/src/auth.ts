@@ -281,8 +281,10 @@ export async function registerAuthRoutes(app: FastifyInstance, db: Sql, secureCo
         await createSession(db, user.id, reply, secureCookies);
         return reply.redirect(frontendRedirect(request, "success"));
       } catch (error) {
-        request.log.error({ err: error, provider }, "OAuth sign-in failed");
-        return reply.redirect(frontendRedirect(request, "oauth_failed"));
+        request.log.error({ err: error, provider, integrationIntent }, "OAuth callback failed");
+        return integrationIntent
+          ? reply.redirect(publicBaseUrl(request) + "/?integration=connection_failed")
+          : reply.redirect(frontendRedirect(request, "oauth_failed"));
       }
     },
   );
