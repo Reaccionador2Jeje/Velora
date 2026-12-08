@@ -10,7 +10,7 @@ function manifest(name:string,type:ProjectType):string {
     : type==="api" ? {dev:"node --watch server.js",start:"node server.js",test:"node --test"}
     : type==="fullstack" ? {dev:"npm run dev --workspaces --if-present",build:"npm run build --workspaces --if-present",test:"npm run test --workspaces --if-present"}
     : {dev:"node --watch index.js",build:"node --check index.js",start:"node index.js",test:"node --test"};
-  return JSON.stringify({name,version:"0.1.0",private:type!=="library",type:"module",description:name+" — Velora "+type+" project",scripts,...(type==="library"?{exports:"./index.js"}:{})},null,2)+"\n";
+  return JSON.stringify({name,version:"0.1.0",private:type!=="library",type:"module",description:name+" — Velora "+type+" project",...(type==="fullstack"?{workspaces:["apps/*"]}:{}),scripts,...(type==="library"?{exports:"./index.js"}:{})},null,2)+"\n";
 }
 
 const websiteAssets=(name:string,game:boolean)=>[
