@@ -48,6 +48,14 @@ export default function CreateStudio({ projects, isSignedIn, initialPrompt = "" 
     return () => { active = false; };
   }, []);
 
+  useEffect(() => {
+    if (!projects.length) {
+      if (projectId) setProjectId("");
+      return;
+    }
+    if (!projects.some(project => project.id === projectId)) setProjectId(projects[0].id);
+  }, [projects, projectId]);
+
   useEffect(() => { setSessionId(""); setMessages([]); }, [projectId]);
 
   useEffect(() => { if (initialPrompt) setDraft(initialPrompt); }, [initialPrompt]);
