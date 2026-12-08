@@ -1,6 +1,4 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { GithubAuthProvider, GoogleAuthProvider, signInWithPopup, signOut } from "firebase/auth";
-import { firebaseAuth, firebaseConfigured } from "./firebase";
 import {
   ArrowDownRight, ArrowUpRight, Bell, Check, ChevronDown, CircleHelp,
   Command, Compass, FolderKanban, Grid2X2, LayoutDashboard, LifeBuoy,
@@ -95,42 +93,10 @@ function App() {
   }, []);
 
 
-  async function signInWithFirebase(providerName: "github" | "google") {
+  function startOAuth(providerName: "github" | "google") {
     setAuthBusy(true);
     setAuthError("");
-    try {
-      if (!firebaseConfigured) throw new Error("Firebase web configuration is missing. Set the VITE_FIREBASE_* values.");
-      const provider = providerName === "github" ? new GithubAuthProvider() : new GoogleAuthProvider();
-      if (providerName === "github") provider.addScope("user:email");
-      const result = await signInWithPopup(firebaseAuth, provider);
-      const idToken = await result.user.getIdToken(true);
-      const response = await fetch(`${API_BASE}/api/v1/auth/firebase`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ idToken }),
-      });
-      const payload = await response.json() as { user?: AuthUser; error?: string; message?: string };
-      if (!response.ok || !payload.user) {
-        if (payload.error === "account_link_required") {
-          throw new Error("This email already belongs to a Velora account. Sign in with that account first; linking will be added in account settings.");
-        }
-        throw new Error(payload.message ?? "Firebase could not create a Velora session.");
-      }
-      setAuthUser(payload.user);
-      setProjects(await requestCloudProjects());
-      setAuthModalOpen(false);
-      setNotice(`Signed in with ${providerName === "github" ? "GitHub" : "Google"} through Firebase.`);
-      window.setTimeout(() => setNotice(""), 3200);
-    } catch (error) {
-      const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";
-      const message = error instanceof Error ? error.message : "Firebase sign-in failed.";
-      setAuthError(code === "auth/unauthorized-domain"
-        ? "This website domain is not authorized in Firebase Authentication."
-        : message);
-    } finally {
-      setAuthBusy(false);
-    }
+    window.location.assign(`${API_BASE}/api/v1/auth/oauth/${providerName}`);
   }
 
   async function submitAuth(event: FormEvent<HTMLFormElement>) {
@@ -168,7 +134,6 @@ function App() {
   async function logout() {
     try {
       await fetch(`${API_BASE}/api/v1/auth/logout`, { method: "POST", credentials: "include" });
-      await signOut(firebaseAuth).catch(() => undefined);
       setAuthUser(null);
       setProjects(loadProjects());
       setNotice("You have signed out.");
@@ -414,8 +379,8 @@ function App() {
           <div className="modal-heading"><div><div className="eyebrow">YOUR VELORA IDENTITY</div><h2>{authMode === "register" ? "Create your account." : "Welcome back."}</h2></div><button type="button" className="icon-button" aria-label="Close dialog" onClick={() => setAuthModalOpen(false)}><X size={18} /></button></div>
           <p className="modal-intro">One independent account for your projects and creative spaces.</p>
           <div className="oauth-buttons">
-            <button type="button" className="oauth-button" disabled={authBusy} onClick={() => void signInWithFirebase("github")}><Github size={17} /> Continue with GitHub</button>
-            <button type="button" className="oauth-button" disabled={authBusy} onClick={() => void signInWithFirebase("google")}><span className="google-mark">G</span> Continue with Google</button>
+            <button type="button" className="oauth-button" disabled={authBusy} onClick={() => startOAuth("github")}><Github size={17} /> Continue with GitHub</button>
+            <button type="button" className="oauth-button" disabled={authBusy} onClick={() => startOAuth("google")}><span className="google-mark">G</span> Continue with Google</button>
           </div>
           <div className="auth-divider"><span>OR CONTINUE WITH EMAIL</span></div>
           {authMode === "register" && <label className="field-label">Display name<input autoComplete="name" required minLength={2} maxLength={48} value={authDisplayName} onChange={(event) => setAuthDisplayName(event.target.value)} placeholder="How should we call you?" /></label>}
