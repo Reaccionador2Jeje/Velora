@@ -182,8 +182,11 @@ function firebaseAdminAuth() {
   const existing = getApps().find((item) => item.name === "velora-firebase-auth");
   if (existing) return getFirebaseAuth(existing);
   const serviceAccountJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
-  const credential = serviceAccountJson
-    ? cert(JSON.parse(serviceAccountJson) as Record<string, string>)
+  const serviceAccount = serviceAccountJson ? JSON.parse(serviceAccountJson) as {
+    project_id?: string; client_email?: string; private_key?: string;
+  } : null;
+  const credential = serviceAccount
+    ? cert({ projectId: serviceAccount.project_id, clientEmail: serviceAccount.client_email, privateKey: serviceAccount.private_key })
     : applicationDefault();
   const app = initializeApp({ credential, projectId }, "velora-firebase-auth");
   return getFirebaseAuth(app);
