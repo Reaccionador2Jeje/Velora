@@ -1,17 +1,44 @@
 {
-  "name": "@velora/cli",
-  "version": "0.4.0",
-  "private": true,
+  "name": "velora-atdev-cli",
+  "version": "0.5.0",
+  "description": "Official command-line interface for the Velora developer platform.",
+  "license": "MIT",
   "type": "module",
   "bin": {
     "velora": "dist/index.js"
   },
-  "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
-  },
+  "files": [
+    "dist/",
+    "README.md",
+    "LICENSE"
+  ],
   "engines": {
     "node": ">=22"
+  },
+  "preferGlobal": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Reaccionador2Jeje/Velora.git",
+    "directory": "apps/cli"
+  },
+  "homepage": "https://github.com/Reaccionador2Jeje/Velora/tree/main/apps/cli",
+  "bugs": {
+    "url": "https://github.com/Reaccionador2Jeje/Velora/issues"
+  },
+  "keywords": [
+    "velora",
+    "atdev",
+    "cli",
+    "developer-tools",
+    "cloud-projects"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "prepublishOnly": "npm run build"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "devDependencies": {
     "@types/node": "^22.13.4",
