@@ -12,7 +12,7 @@ function providerOf(value: string): Provider | null {
 }
 
 function config(provider: Provider) {
-  const prefix = "GITHUB_REPO";
+  const prefix = "VELORA_GITHUB_REPO";
   const clientId = process.env[prefix + "_CLIENT_ID"];
   const clientSecret = process.env[prefix + "_CLIENT_SECRET"];
   return clientId && clientSecret ? { clientId, clientSecret } : null;
