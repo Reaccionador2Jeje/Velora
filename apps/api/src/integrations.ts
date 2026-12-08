@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, randomBytes, timingSafeEqual } from "node:crypto";
+import { createCipheriv, createDecipheriv, hkdfSync, randomBytes, timingSafeEqual } from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { Sql } from "postgres";
 import { getAuthenticatedUser } from "./auth.js";
@@ -12,7 +12,7 @@ function providerOf(value: string): Provider | null {
 }
 
 function config(provider: Provider) {
-  const prefix = "VELORA_GITHUB_REPO";
+  const prefix = "VELORA_GITHUB";
   const clientId = process.env[prefix + "_CLIENT_ID"];
   const clientSecret = process.env[prefix + "_CLIENT_SECRET"];
   return clientId && clientSecret ? { clientId, clientSecret } : null;
@@ -28,9 +28,11 @@ function callbackUrl(request: FastifyRequest, provider: Provider) {
 }
 
 function encryptionKey(): Buffer {
-  const value = process.env.INTEGRATION_TOKEN_ENCRYPTION_KEY || "";
-  if (!/^[a-f0-9]{64}$/i.test(value)) throw new Error("INTEGRATION_TOKEN_ENCRYPTION_KEY must be a 32-byte hex key.");
-  return Buffer.from(value, "hex");
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl) throw new Error("DATABASE_URL is required to protect connected provider tokens.");
+  // Derive a stable, service-specific key from the already-required database credential.
+  // This removes a separately managed encryption secret without storing plaintext tokens.
+  return Buffer.from(hkdfSync("sha256", databaseUrl, "velora-integrations-v1", "connected-provider-tokens", 32));
 }
 
 function encryptToken(token: string): string {
