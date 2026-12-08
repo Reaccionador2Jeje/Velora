@@ -126,8 +126,9 @@ export async function registerAgentRoutes(app: FastifyInstance, db: Sql) {
         signal: AbortSignal.timeout(15_000),
       });
       if (!response.ok) throw new Error("OpenCode returned HTTP " + response.status);
-      const result = await response.json() as { data?: unknown[] };
-      return { messages: result.data ?? [] };
+      const result = await response.json() as { data?: unknown[] } | unknown[];
+      const messages = Array.isArray(result) ? result : Array.isArray(result.data) ? result.data : [];
+      return { messages };
     } catch (error) {
       request.log.error({ err: error }, "Could not read OpenCode messages");
       return reply.code(502).send({ error: "ai_messages_failed" });
