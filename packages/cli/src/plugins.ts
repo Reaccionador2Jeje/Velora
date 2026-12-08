@@ -1,0 +1,5 @@
+import{readdir}from"node:fs/promises";import path from"node:path";import{pathToFileURL}from"node:url";
+type Handler=(args:string[])=>void|Promise<void>;
+export type PluginCommand={description:string;handler:Handler};
+export async function loadPlugins(root:string):Promise<Map<string,PluginCommand>>{const dir=path.join(root,".velora","plugins");let files:string[];try{files=(await readdir(dir)).filter(f=>f.endsWith(".mjs")).sort();}catch{return new Map();}
+const commands=new Map<string,PluginCommand>();for(const file of files){const mod=await import(pathToFileURL(path.join(dir,file)).href) as {default?:{activate?:(ctx:{root:string;registerCommand:(name:string,description:string,handler:Handler)=>void})=>void|Promise<void>}};if(typeof mod.default?.activate!=="function"){console.warn("Skipping invalid plugin: "+file);continue;}await mod.default.activate({root,registerCommand(name,description,handler){if(!/^[a-z][a-z0-9-]*$/.test(name)||commands.has(name))throw Error("Invalid or duplicate plugin command: "+name);commands.set(name,{description,handler});}});}return commands;}

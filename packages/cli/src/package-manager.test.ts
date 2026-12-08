@@ -1,0 +1,2 @@
+import assert from"node:assert/strict";import test from"node:test";import{SDK_CATALOG}from"./sdk.js";
+test("SDK catalog maps supported SDK names to npm packages",()=>{assert.equal(SDK_CATALOG.typescript.package,"typescript");assert.equal(SDK_CATALOG.phaser.package,"phaser");assert.equal(SDK_CATALOG.playwright.package,"@playwright/test");});

@@ -1,0 +1,29 @@
+{
+  "name": "@velora/cli",
+  "version": "0.3.0",
+  "description": "Universal command-line toolkit for the Velora ecosystem.",
+  "type": "module",
+  "bin": {
+    "velora": "./dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "tsx src/index.ts",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "tsx --test src/project.test.ts src/package-manager.test.ts src/build.test.ts",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.4",
+    "tsx": "^4.19.3",
+    "typescript": "^5.7.3"
+  },
+  "license": "MIT"
+}

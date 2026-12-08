@@ -1,0 +1,6 @@
+import{readFile}from"node:fs/promises";import path from"path";import{findRoot,runScript}from"./scripts.js";
+type DeployConfig={provider?:string;script?:string;project?:string;region?:string};
+const PROVIDERS=["vercel","netlify","cloudflare","render","railway","custom"] as const;
+async function config(root:string):Promise<DeployConfig>{try{return JSON.parse(await readFile(path.join(root,".velora","deploy.json"),"utf8")) as DeployConfig;}catch(e){if((e as NodeJS.ErrnoException).code==="ENOENT")return{};throw Error("Invalid .velora/deploy.json: "+String(e));}}
+export async function deployCommand(args:string[]):Promise<number>{const root=await findRoot();const cfg=await config(root);if(args[0]==="providers"){console.log("Supported deployment adapters: "+PROVIDERS.join(", "));return 0;}const provider=args[0]??cfg.provider;if(!provider||!PROVIDERS.includes(provider as typeof PROVIDERS[number])){console.error("Configure .velora/deploy.json or run: velora deploy <"+PROVIDERS.join("|")+">");return 2;}
+const script=cfg.script??"deploy:"+provider;console.log("VELORA deploy · provider="+provider+(cfg.project?" · project="+cfg.project:"")+(cfg.region?" · region="+cfg.region:""));console.log("Running configured npm script: "+script);return runScript(script,args[1]==="--"?args.slice(2):args.slice(1));}

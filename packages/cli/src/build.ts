@@ -1,0 +1,7 @@
+import{readFile}from"node:fs/promises";import path from"path";import{findRoot,runScript}from"./scripts.js";
+type BuildConfig={targets?:Record<string,{script?:string;description?:string}>};
+async function config(root:string):Promise<BuildConfig>{try{return JSON.parse(await readFile(path.join(root,".velora","build.json"),"utf8")) as BuildConfig;}catch(e){if((e as NodeJS.ErrnoException).code==="ENOENT")return{};throw Error("Invalid .velora/build.json: "+String(e));}}
+export async function buildCommand(args:string[]):Promise<number>{const root=await findRoot();const cfg=await config(root);if(args.includes("--list")||args.includes("-l")){console.log("VELORA build targets");console.log("  default  Project build script");for(const[name,target]of Object.entries(cfg.targets??{}))console.log("  "+name.padEnd(12)+(target.description??target.script??"custom target"));return 0;}
+let target="default";const forwarded:string[]=[];for(let i=0;i<args.length;i++){if(args[i]==="--target"||args[i]==="-t"){target=args[++i]??"";if(!target){console.error("--target requires a name");return 2;}}else forwarded.push(args[i]);}
+const selected=target==="default"?undefined:cfg.targets?.[target];if(target!=="default"&&!selected){console.error("Unknown build target: "+target+". Run velora build --list.");return 2;}
+const script=selected?.script??"build";console.log("VELORA build · "+target+" · npm run "+script);return runScript(script,forwarded);}
