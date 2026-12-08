@@ -1,10 +1,11 @@
-import { createCipheriv, createDecipheriv, hkdfSync, randomBytes, timingSafeEqual } from "node:crypto";
+import { createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { Sql } from "postgres";
 import { getAuthenticatedUser } from "./auth.js";
 
 const SESSION_COOKIE = "velora_session";
-const STATE_COOKIE = "velora_integration_state";
+const STATE_COOKIE = "velora_oauth_state";
+const INTENT_COOKIE = "velora_oauth_intent";
 type Provider = "github";
 
 function providerOf(value: string): Provider | null {
@@ -24,7 +25,7 @@ function baseUrl(request: FastifyRequest) {
 }
 
 function callbackUrl(request: FastifyRequest, provider: Provider) {
-  return baseUrl(request) + "/api/v1/integrations/" + provider + "/callback";
+  return baseUrl(request) + "/api/v1/auth/oauth/" + provider + "/callback";
 }
 
 function encryptionKey(): Buffer {
@@ -51,14 +52,7 @@ function decryptToken(value: string): string {
 }
 
 function stateCookieOptions(secure: boolean) {
-  return { path: "/api/v1/integrations", httpOnly: true, secure, sameSite: "lax" as const, maxAge: 600 };
-}
-
-function stateMatches(expected: string | undefined, actual: string | undefined) {
-  if (!expected || !actual) return false;
-  const a = Buffer.from(expected);
-  const b = Buffer.from(actual);
-  return a.length === b.length && timingSafeEqual(a, b);
+  return { path: "/api/v1/auth/oauth", httpOnly: true, secure, sameSite: "lax" as const, maxAge: 600 };
 }
 
 async function providerFetch<T>(url: string, token: string, provider: Provider): Promise<T> {
@@ -80,68 +74,15 @@ export async function registerIntegrationRoutes(app: FastifyInstance, db: Sql, s
     if (!credentials) return reply.redirect(baseUrl(request) + "/?integration=not_configured");
     const state = randomBytes(32).toString("base64url");
     reply.setCookie(STATE_COOKIE, state, stateCookieOptions(secureCookies));
+    reply.setCookie(INTENT_COOKIE, "integration", stateCookieOptions(secureCookies));
     const url = new URL("https://github.com/login/oauth/authorize");
     url.searchParams.set("client_id", credentials.clientId);
     url.searchParams.set("redirect_uri", callbackUrl(request, provider));
     url.searchParams.set("response_type", "code");
     url.searchParams.set("state", state);
-    url.searchParams.set("scope", "repo read:user");
+    url.searchParams.set("scope", "repo read:user user:email");
     return reply.redirect(url.toString());
   });
-
-  app.get<{ Params: { provider: string }; Querystring: { code?: string; state?: string; error?: string } }>(
-    "/api/v1/integrations/:provider/callback", async (request, reply) => {
-      const provider = providerOf(request.params.provider);
-      if (!provider) return reply.code(404).send({ error: "provider_not_supported" });
-      const state = request.cookies[STATE_COOKIE];
-      reply.clearCookie(STATE_COOKIE, stateCookieOptions(secureCookies));
-      const user = await getAuthenticatedUser(db, request.cookies[SESSION_COOKIE]);
-      if (!user) return reply.redirect(baseUrl(request) + "/?integration=sign_in_required");
-      if (!stateMatches(state, request.query.state) || request.query.error || !request.query.code) {
-        return reply.redirect(baseUrl(request) + "/?integration=authorization_failed");
-      }
-
-      try {
-        const credentials = config(provider);
-        if (!credentials) throw new Error("provider_not_configured");
-        const redirectUri = callbackUrl(request, provider);
-        let accessToken = "";
-        let providerUserId = "";
-        let username = "";
-
-        const tokenResponse = await fetch("https://github.com/login/oauth/access_token", {
-          method: "POST",
-          headers: { accept: "application/json", "content-type": "application/json" },
-          body: JSON.stringify({
-            client_id: credentials.clientId, client_secret: credentials.clientSecret,
-            code: request.query.code, redirect_uri: redirectUri,
-          }),
-          signal: AbortSignal.timeout(15_000),
-        });
-        const token = await tokenResponse.json() as { access_token?: string; error?: string };
-        if (!tokenResponse.ok || !token.access_token) throw new Error(token.error || "github_token_exchange_failed");
-        accessToken = token.access_token;
-        const profile = await providerFetch<{ id: number; login: string }>("https://api.github.com/user", accessToken, provider);
-        providerUserId = String(profile.id);
-        username = profile.login;
-
-        await db`
-          INSERT INTO connected_repositories (user_id, provider, provider_user_id, username, access_token_encrypted)
-          VALUES (${user.id}, ${provider}, ${providerUserId}, ${username}, ${encryptToken(accessToken)})
-          ON CONFLICT (user_id, provider) DO UPDATE SET
-            provider_user_id = EXCLUDED.provider_user_id,
-            username = EXCLUDED.username,
-            access_token_encrypted = EXCLUDED.access_token_encrypted,
-            connected_at = now(),
-            updated_at = now()
-        `;
-        return reply.redirect(baseUrl(request) + "/?integration=connected");
-      } catch (error) {
-        request.log.error({ err: error, provider }, "Repository provider connection failed");
-        return reply.redirect(baseUrl(request) + "/?integration=connection_failed");
-      }
-    },
-  );
 
   app.get("/api/v1/integrations", async (request, reply) => {
     const user = await getAuthenticatedUser(db, request.cookies[SESSION_COOKIE]);
