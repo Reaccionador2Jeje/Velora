@@ -28,7 +28,7 @@ async function request<T>(config: Config, path: string): Promise<T> {
   if (config.cookie) headers.set("cookie", config.cookie);
   const response = await fetch(apiUrl(config, path), { headers, signal: AbortSignal.timeout(20_000) });
   const payload = await response.json().catch(() => ({})) as T & { message?: string; error?: string };
-  if (!response.ok) throw new Error(payload.message || payload.error || \`Velora API returned HTTP \${response.status}\`);
+  if (!response.ok) throw new Error(payload.message || payload.error || `Velora API returned HTTP ${response.status}`);
   return payload;
 }
 async function login(config: Config) {
@@ -47,7 +47,7 @@ async function login(config: Config) {
     if (!session) throw new Error("The API did not issue a Velora session cookie.");
     config.cookie = session; config.email = payload.user.email;
     await saveConfig(config);
-    console.log(\`Signed in as \${payload.user.displayName} (\${payload.user.email}).\`);
+    console.log(`Signed in as ${payload.user.displayName} (${payload.user.email}).`);
   } finally { rl.close(); }
 }
 async function ensureSession(config: Config) {
@@ -58,7 +58,7 @@ function runGit(args: string[]): Promise<void> {
   return new Promise((resolve, reject) => {
     const child = spawn("git", args, { stdio: "inherit" });
     child.once("error", reject);
-    child.once("exit", (code) => code === 0 ? resolve() : reject(new Error(\`git exited with code \${code ?? 1}\`)));
+    child.once("exit", (code) => code === 0 ? resolve() : reject(new Error(`git exited with code ${code ?? 1}`)));
   });
 }
 async function main() {
@@ -72,13 +72,13 @@ async function main() {
     console.log("Velora CLI session removed from this device."); return;
   }
   if (command === "whoami") {
-    await ensureSession(config); console.log(\`Signed in as \${config.email}\nAPI: \${config.api}\`); return;
+    await ensureSession(config); console.log(`Signed in as ${config.email}\nAPI: ${config.api}`); return;
   }
   if (command === "projects" || command === "list") {
     await ensureSession(config);
     const result = await request<{ projects: Project[] }>(config, "/api/v1/projects");
     if (!result.projects.length) console.log("No cloud projects found in this Velora account.");
-    for (const p of result.projects) console.log(\`\${p.name}  [\${p.status}]\n  \${p.id}\n  \${p.description}\n\`);
+    for (const p of result.projects) console.log(`${p.name}  [${p.status}]\n  ${p.id}\n  ${p.description}\n`);
     return;
   }
   if (command === "repos" || command === "repositories" || command === "clone") {
@@ -86,7 +86,7 @@ async function main() {
     const result = await request<{ repositories: Repository[] }>(config, "/api/v1/integrations/github/repositories");
     if (command !== "clone") {
       if (!result.repositories.length) console.log("No GitHub repositories available. Connect GitHub in Velora Settings first.");
-      for (const r of result.repositories) console.log(\`\${r.name}\${r.private ? " [private]" : ""}  (default: \${r.defaultBranch})\`);
+      for (const r of result.repositories) console.log(`${r.name}${r.private ? " [private]" : ""}  (default: ${r.defaultBranch})`);
       return;
     }
     const target = args[0];
@@ -97,10 +97,10 @@ async function main() {
     if (repository.private) console.log("Private repository: Git must have an authorized local Git credential helper.");
     const cloneUrl = repository.url.replace(/\.git$/, "") + ".git";
     await runGit(["clone", "--", cloneUrl, directory]);
-    console.log(\`Cloned \${repository.name} into ./\${directory}\`); return;
+    console.log(`Cloned ${repository.name} into ./${directory}`); return;
   }
   if (command === "help" || command === "--help" || !command) {
-    console.log(\`Velora CLI
+    console.log(`Velora CLI
 
 Usage:
   velora login                         Sign in to your Velora account
@@ -116,9 +116,9 @@ Options:
 
 Private repositories require a local Git credential helper (for example gh auth).
 Velora does not expose or print stored provider access tokens.
-\`); return;
+`); return;
   }
-  throw new Error(\`Unknown command: \${command}. Run 'velora help'.\`);
+  throw new Error(`Unknown command: ${command}. Run 'velora help'.`);
 }
 main().catch((error: unknown) => {
   console.error("Velora:", error instanceof Error ? error.message : error);
