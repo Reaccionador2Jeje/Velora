@@ -4,16 +4,30 @@ import type { Project } from "./model";
 
 const API_BASE = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? "http://localhost:8787" : "");
 type Props = { projects: Project[]; isSignedIn: boolean; initialPrompt?: string };
-type StudioMessage = { id: string; type: string; text?: string; content?: unknown[] };
+type StudioPart = { type: string; text?: string };
+type StudioMessage = {
+  id?: string;
+  type?: string;
+  role?: string;
+  text?: string;
+  content?: StudioPart[];
+  info?: { id?: string; role?: string };
+  parts?: StudioPart[];
+};
+
+function messageRole(message: StudioMessage): string {
+  return message.info?.role ?? message.role ?? message.type ?? "assistant";
+}
+
+function messageId(message: StudioMessage, index: number): string {
+  return message.info?.id ?? message.id ?? `message-${index}`;
+}
 
 function messageText(message: StudioMessage): string {
-  if (message.type === "user" || message.type === "system") return message.text ?? "";
-  if (!Array.isArray(message.content)) return "";
-  return message.content
-    .filter((part): part is { type: string; text: string } => typeof part === "object" && part !== null && "text" in part && typeof (part as { text?: unknown }).text === "string")
-    .filter((part) => part.type === "text")
-    .map((part) => part.text)
-    .join("\n");
+  const directText = typeof message.text === "string" ? message.text : "";
+  const parts = Array.isArray(message.parts) ? message.parts : Array.isArray(message.content) ? message.content : [];
+  const contentText = parts.filter(part => part.type === "text" && typeof part.text === "string").map(part => part.text).join("\n");
+  return contentText || directText;
 }
 
 export default function CreateStudio({ projects, isSignedIn, initialPrompt = "" }: Props) {
