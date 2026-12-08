@@ -1,0 +1,37 @@
+name: Publish Velora CLI to npm
+
+on:
+  push:
+    tags:
+      - "velora-cli-v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type-check CLI
+        run: npm run typecheck --workspace @velora/cli
+
+      - name: Build CLI
+        run: npm run build --workspace @velora/cli
+
+      - name: Publish package
+        run: npm publish --workspace @velora/cli --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
