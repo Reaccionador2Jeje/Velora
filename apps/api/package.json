@@ -16,7 +16,8 @@
     "fastify": "^5.2.1",
     "postgres": "^3.4.5",
     "dotenv": "^16.4.7",
-    "@opencode/client": "2.4.5"
+    "@opencode/client": "2.4.5",
+    "firebase-admin": "^13.0.2"
   },
   "devDependencies": {
     "@types/node": "^22.13.4",
