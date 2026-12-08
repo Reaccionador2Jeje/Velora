@@ -10,14 +10,17 @@ const COOKIE_NAME = "velora_session";
 type ProjectRow = { id: string; name: string };
 type AgentSessionRow = { id: string; project_id: string; opencode_session_id: string; workspace_path: string; created_at: Date };
 
-function getOpenCodeClient() {
-  const baseUrl = process.env.OPENCODE_SERVER_URL;
+const OPENCODE_SERVER_URL = process.env.OPENCODE_SERVER_URL ?? "http://opencode:4096";
+
+function getOpenCodeHeaders(): Record<string, string> {
   const password = process.env.OPENCODE_PASSWORD;
-  if (!baseUrl || !password) return null;
-  return OpenCode.make({
-    baseUrl,
-    headers: { authorization: "Basic " + Buffer.from("opencode:" + password).toString("base64") },
-  });
+  return password
+    ? { authorization: "Basic " + Buffer.from("opencode:" + password).toString("base64") }
+    : {};
+}
+
+function getOpenCodeClient() {
+  return OpenCode.make({ baseUrl: OPENCODE_SERVER_URL, headers: getOpenCodeHeaders() });
 }
 
 export async function registerAgentRoutes(app: FastifyInstance, db: Sql) {
@@ -117,12 +120,9 @@ export async function registerAgentRoutes(app: FastifyInstance, db: Sql) {
     const session = rows[0];
     if (!session) return reply.code(404).send({ error: "ai_session_not_found" });
     try {
-      const baseUrl = process.env.OPENCODE_SERVER_URL;
-      const password = process.env.OPENCODE_PASSWORD;
-      if (!baseUrl || !password) return reply.code(503).send({ error: "ai_runtime_not_configured" });
-      const endpoint = new URL("/api/session/" + encodeURIComponent(session.opencode_session_id) + "/message?limit=50&order=asc", baseUrl);
+      const endpoint = new URL("/api/session/" + encodeURIComponent(session.opencode_session_id) + "/message?limit=50&order=asc", OPENCODE_SERVER_URL);
       const response = await fetch(endpoint, {
-        headers: { authorization: "Basic " + Buffer.from("opencode:" + password).toString("base64") },
+        headers: getOpenCodeHeaders(),
         signal: AbortSignal.timeout(15_000),
       });
       if (!response.ok) throw new Error("OpenCode returned HTTP " + response.status);
