@@ -3,8 +3,6 @@ import { promisify } from "node:util";
 import { Buffer } from "node:buffer";
 import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 import type { Sql } from "postgres";
-import { applicationDefault, cert, getApps, initializeApp } from "firebase-admin/app";
-import { getAuth as getFirebaseAuth } from "firebase-admin/auth";
 
 const scrypt = promisify(scryptCallback) as (
   password: string | Buffer, salt: string | Buffer, keylen: number,
@@ -176,28 +174,6 @@ export async function getAuthenticatedUser(db: Sql, token: string | undefined) {
 }
 
 
-function firebaseAdminAuth() {
-  const projectId = process.env.FIREBASE_PROJECT_ID;
-  if (!projectId) return null;
-  const existing = getApps().find((item) => item.name === "velora-firebase-auth");
-  if (existing) return getFirebaseAuth(existing);
-  const serviceAccountJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
-  const serviceAccount = serviceAccountJson ? JSON.parse(serviceAccountJson) as {
-    project_id?: string; client_email?: string; private_key?: string;
-  } : null;
-  const credential = serviceAccount
-    ? cert({ projectId: serviceAccount.project_id, clientEmail: serviceAccount.client_email, privateKey: serviceAccount.private_key })
-    : applicationDefault();
-  const app = initializeApp({ credential, projectId }, "velora-firebase-auth");
-  return getFirebaseAuth(app);
-}
-
-function firebaseProvider(value: unknown): Provider | null {
-  if (value === "github.com") return "github";
-  if (value === "google.com") return "google";
-  return null;
-}
-
 export async function registerAuthRoutes(app: FastifyInstance, db: Sql, secureCookies: boolean) {
   app.get<{ Params: { provider: string } }>("/api/v1/auth/oauth/:provider", {
     config: { rateLimit: { max: 20, timeWindow: "1 minute" } },
@@ -266,84 +242,6 @@ export async function registerAuthRoutes(app: FastifyInstance, db: Sql, secureCo
     },
   );
 
-
-  app.post<{ Body: { idToken: string } }>("/api/v1/auth/firebase", {
-    config: { rateLimit: { max: 10, timeWindow: "1 minute" } },
-    schema: {
-      body: {
-        type: "object", additionalProperties: false,
-        required: ["idToken"],
-        properties: { idToken: { type: "string", minLength: 100, maxLength: 8192 } },
-      },
-    },
-  }, async (request, reply) => {
-    let admin;
-    try {
-      admin = firebaseAdminAuth();
-    } catch (error) {
-      request.log.error({ err: error }, "Firebase Admin initialization failed");
-      return reply.code(503).send({ error: "firebase_auth_unavailable" });
-    }
-    if (!admin) return reply.code(503).send({ error: "firebase_auth_not_configured" });
-
-    try {
-      const decoded = await admin.verifyIdToken(request.body.idToken, true);
-      const provider = firebaseProvider(decoded.firebase?.sign_in_provider);
-      const email = decoded.email?.trim().toLowerCase();
-      if (!provider || !email || decoded.email_verified !== true) {
-        return reply.code(403).send({ error: "firebase_identity_not_eligible" });
-      }
-
-      const linked = await db`
-        SELECT u.id, u.email, u.display_name
-        FROM firebase_identities fi JOIN users u ON u.id = fi.user_id
-        WHERE fi.firebase_uid = ${decoded.uid} LIMIT 1
-      ` as PublicIdentity[];
-      let user = linked[0];
-
-      if (!user) {
-        const existing = await db`SELECT id FROM users WHERE email_normalized = ${email} LIMIT 1` as { id: string }[];
-        if (existing[0]) {
-          return reply.code(409).send({
-            error: "account_link_required",
-            message: "This email already belongs to a Velora account. Sign in to that account before linking Firebase.",
-          });
-        }
-
-        const displayName = (decoded.name || email.split("@")[0] || "Velora user").trim().slice(0, 48) || "Velora user";
-        try {
-          const created = await db`
-            INSERT INTO users (email, display_name, password_hash, email_verified_at)
-            VALUES (${email}, ${displayName}, ${"firebase$disabled$" + randomBytes(32).toString("hex")}, now())
-            RETURNING id, email, display_name
-          ` as PublicIdentity[];
-          user = created[0];
-          await db`
-            INSERT INTO firebase_identities (firebase_uid, user_id, provider, provider_email)
-            VALUES (${decoded.uid}, ${user.id}, ${provider}, ${email})
-          `;
-        } catch (error) {
-          if (typeof error === "object" && error !== null && "code" in error && error.code === "23505") {
-            const raced = await db`
-              SELECT u.id, u.email, u.display_name
-              FROM firebase_identities fi JOIN users u ON u.id = fi.user_id
-              WHERE fi.firebase_uid = ${decoded.uid} LIMIT 1
-            ` as PublicIdentity[];
-            if (raced[0]) user = raced[0];
-            else throw error;
-          } else {
-            throw error;
-          }
-        }
-      }
-
-      await createSession(db, user.id, reply, secureCookies);
-      return { user: { id: user.id, email: user.email, displayName: user.display_name } };
-    } catch (error) {
-      request.log.warn({ err: error }, "Firebase ID token verification failed");
-      return reply.code(401).send({ error: "invalid_firebase_token" });
-    }
-  });
 
   app.post<{ Body: { email: string; password: string; displayName: string } }>(
     "/api/v1/auth/register",
